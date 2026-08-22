@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Login — EasyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .auth-wrapper {
+    min-height: calc(100vh - 120px);
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg,#1a1a2e,#0f3460);
+    padding: 2rem;
+  }
+  .auth-card { background:#fff; border-radius:16px; padding:2.5rem; width:100%; max-width:420px; box-shadow:0 20px 60px rgba(0,0,0,0.3); }
+  .auth-logo { text-align:center; font-size:1.6rem; font-weight:800; margin-bottom:1.5rem; }
+  .auth-logo span { color:var(--secondary); }
+  .auth-title { font-size:1.3rem; font-weight:700; margin-bottom:0.25rem; }
+  .auth-sub { color:var(--gray); font-size:0.88rem; margin-bottom:1.5rem; }
+  .divider { display:flex; align-items:center; gap:10px; margin:1.25rem 0; color:var(--gray); font-size:0.82rem; }
+  .divider::before, .divider::after { content:''; flex:1; height:1px; background:var(--border); }
+  .auth-footer { text-align:center; margin-top:1.25rem; font-size:0.88rem; color:var(--gray); }
+  .auth-footer a { color:var(--primary); font-weight:600; text-decoration:none; }
+  /* Center Google's rendered button */
+  .g_id_signin { display:flex; justify-content:center; margin-bottom:0.5rem; }
+  #google-error { color:#c0392b; font-size:0.85rem; margin-top:0.5rem; text-align:center; display:none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="auth-logo">Easy<span>Trip</span></div>
+    <div class="auth-title">Welcome back</div>
+    <div class="auth-sub">Login to manage your bookings</div>
+
+    <div id="error-msg"></div>
+
+    <div class="form-group">
+      <label>Username / Email</label>
+      <input class="form-control" type="text" id="username" placeholder="Enter username or email" autocomplete="username"/>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <div style="position:relative">
+        <input class="form-control" type="password" id="password" placeholder="Enter password" autocomplete="current-password"/>
+        <span onclick="togglePwd()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;color:var(--gray)">
+          <i class="fa fa-eye" id="eye-icon"></i>
+        </span>
+      </div>
+    </div>
+    <div style="text-align:right;margin-bottom:1rem">
+      <a href="#" style="font-size:0.85rem;color:var(--secondary);text-decoration:none">Forgot Password?</a>
+    </div>
+    <button class="btn btn-primary" style="width:100%;padding:12px" onclick="doLogin()" id="login-btn">
+      Login
+    </button>
+
+    <div class="divider">or continue with</div>
+
+    <!-- Google Identity Services (GSI) rendered button -->
+    <div id="g_id_onload"
+         data-client_id="{{ GOOGLE_CLIENT_ID }}"
+         data-context="signin"
+         data-ux_mode="popup"
+         data-callback="handleGoogleCredential"
+         data-auto_prompt="false">
+    </div>
+    <div class="g_id_signin"
+         data-type="standard"
+         data-shape="rectangular"
+         data-theme="outline"
+         data-text="continue_with"
+         data-size="large"
+         data-logo_alignment="left"
+         data-width="370">
+    </div>
+    <div id="google-error"></div>
+
+    <div class="auth-footer">
+      Don't have an account? <a href="/register/">Sign up free</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+  // Redirect if already logged in
+  if (localStorage.getItem('mmt_token')) window.location.href = '/';
+
+  function togglePwd() {
+    const inp = document.getElementById('password');
+    const ico = document.getElementById('eye-icon');
+    if (inp.type === 'password') { inp.type = 'text'; ico.className = 'fa fa-eye-slash'; }
+    else { inp.type = 'password'; ico.className = 'fa fa-eye'; }
+  }
+
+  async function doLogin() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const btn = document.getElementById('login-btn');
+    const errEl = document.getElementById('error-msg');
+    errEl.innerHTML = '';
+
+    if (!username || !password) {
+      errEl.innerHTML = '<div class="alert alert-danger">Please enter username and password.</div>';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>';
+    try {
+      const data = await api('/api/auth/login/', 'POST', { username, password });
+      localStorage.setItem('mmt_token', data.token);
+      localStorage.setItem('mmt_user', JSON.stringify(data.user));
+      showToast('Login successful!', 'success');
+      const next = new URLSearchParams(window.location.search).get('next') || '/';
+      setTimeout(() => window.location.href = next, 600);
+    } catch(err) {
+      errEl.innerHTML = `<div class="alert alert-danger">${err.non_field_errors?.[0] || 'Invalid credentials.'}</div>`;
+      btn.disabled = false;
+      btn.innerHTML = 'Login';
+    }
+  }
+
+  // Called by Google Identity Services after user selects an account
+  async function handleGoogleCredential(response) {
+    const errEl = document.getElementById('google-error');
+    errEl.style.display = 'none';
+    errEl.textContent = '';
+
+    try {
+      const data = await api('/api/auth/google/', 'POST', { id_token: response.credential });
+      localStorage.setItem('mmt_token', data.token);
+      localStorage.setItem('mmt_user', JSON.stringify(data.user));
+      showToast(data.created ? 'Account created! Welcome 🎉' : 'Welcome back!', 'success');
+      const next = new URLSearchParams(window.location.search).get('next') || '/';
+      setTimeout(() => window.location.href = next, 700);
+    } catch(err) {
+      errEl.style.display = 'block';
+      errEl.textContent = err.error || err.detail || 'Google login failed. Please try again.';
+    }
+  }
+
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+{% endblock %}

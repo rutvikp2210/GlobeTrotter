@@ -1,0 +1,36 @@
+{% extends "frontend/base.html" %}
+{% block title %}Log in{% endblock %}
+{% block back_button %}{% endblock %}
+
+{% block content %}
+<div style="max-width:380px;margin:40px auto 0;">
+  <div class="eyebrow" style="text-align:center;">Welcome back</div>
+  <h1 style="font-size:1.8rem;margin-top:8px;text-align:center;">Log in</h1>
+
+  <div class="ticket" style="margin-top:24px;">
+    <div class="ticket-main">
+      {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="field-row">
+          <label for="id_username">Username</label>
+          <input type="text" id="id_username" name="username" autocomplete="username" required autofocus>
+        </div>
+        <div class="field-row">
+          <label for="id_password">Password</label>
+          <input type="password" id="id_password" name="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;margin-top:6px;">Log in</button>
+      </form>
+
+      <p style="text-align:center;font-size:0.88rem;color:var(--muted);margin-top:20px;">
+        New here? <a href="{% url 'frontend:register' %}" style="color:var(--marigold-dark);font-weight:600;">Create an account</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

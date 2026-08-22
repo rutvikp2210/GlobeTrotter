@@ -1,0 +1,68 @@
+{% extends "frontend/base.html" %}
+{% block title %}Booking {{ booking.booking_id }}{% endblock %}
+
+{% block back_url %}{% url 'frontend:my_bookings' %}{% endblock %}
+{% block back_label %}Back to my bookings{% endblock %}
+
+{% block content %}
+{% if paid %}
+  <div class="alert alert-success">Payment received — your booking is confirmed.</div>
+{% endif %}
+
+<div class="ticket">
+  <div class="ticket-main">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+      <div>
+        <div class="eyebrow">{{ booking.get_booking_type_display }}</div>
+        <h1 style="font-size:1.5rem;margin-top:6px;">{{ booking.booking_id }}</h1>
+      </div>
+      <span class="status-pill status-{{ booking.status|lower }}">{{ booking.get_status_display }}</span>
+    </div>
+
+    <div style="margin-top:20px;">
+      {% if booking.flight_detail %}
+        <p><strong>{{ booking.flight_detail.flight.origin.code }} → {{ booking.flight_detail.flight.destination.code }}</strong></p>
+        <p style="color:var(--muted);font-size:0.9rem;">{{ booking.flight_detail.flight.airline.name }} {{ booking.flight_detail.flight.flight_number }} · {{ booking.flight_detail.flight.departure_time }}</p>
+        <p class="mono" style="margin-top:10px;">PNR <span class="pnr">{{ booking.flight_detail.pnr_number }}</span></p>
+      {% elif booking.hotel_detail %}
+        <p><strong>{{ booking.hotel_detail.hotel.name }}</strong></p>
+        <p style="color:var(--muted);font-size:0.9rem;">{{ booking.hotel_detail.room_type.name }} · {{ booking.hotel_detail.check_in }} → {{ booking.hotel_detail.check_out }}</p>
+        <p class="mono" style="margin-top:10px;">Confirmation <span class="pnr">{{ booking.hotel_detail.confirmation_number }}</span></p>
+      {% elif booking.train_detail %}
+        <p><strong>{{ booking.train_detail.train.name }} ({{ booking.train_detail.train.train_number }})</strong></p>
+        <p style="color:var(--muted);font-size:0.9rem;">{{ booking.train_detail.journey_date }}</p>
+        <p class="mono" style="margin-top:10px;">PNR <span class="pnr">{{ booking.train_detail.pnr_number }}</span></p>
+      {% elif booking.bus_detail %}
+        <p><strong>{{ booking.bus_detail.bus.operator.name }}</strong></p>
+        <p style="color:var(--muted);font-size:0.9rem;">{{ booking.bus_detail.bus.origin_city }} → {{ booking.bus_detail.bus.destination_city }} · {{ booking.bus_detail.journey_date }}</p>
+        <p class="mono" style="margin-top:10px;">Ticket <span class="pnr">{{ booking.bus_detail.ticket_number }}</span></p>
+      {% elif booking.holiday_detail %}
+        <p><strong>{{ booking.holiday_detail.package.title }}</strong></p>
+        <p style="color:var(--muted);font-size:0.9rem;">{{ booking.holiday_detail.num_adults }} adult(s), {{ booking.holiday_detail.num_children }} child(ren)</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="ticket-stub-divider"></div>
+
+  <div class="ticket-stub">
+    <div class="row-split"><span class="label">Fare</span><span class="value">₹{{ booking.total_amount }}</span></div>
+    {% if booking.discount_amount > 0 %}
+    <div class="row-split"><span class="label">Discount</span><span class="value" style="color:var(--success);">−₹{{ booking.discount_amount }}</span></div>
+    {% endif %}
+    <div class="row-split"><span class="label">Taxes</span><span class="value">₹{{ booking.tax_amount }}</span></div>
+    <div class="row-split total"><span class="label">Total</span><span class="value">₹{{ booking.final_amount }}</span></div>
+
+    <div style="margin-top:20px;display:flex;gap:12px;">
+      {% if booking.status == 'PENDING' %}
+        <a href="{% url 'frontend:payment_page' booking.pk %}" class="btn-primary" style="text-decoration:none;display:inline-block;">Pay now</a>
+      {% elif booking.status == 'CONFIRMED' %}
+        <form method="post" action="{% url 'frontend:cancel_booking' booking.pk %}" onsubmit="return confirm('Cancel this booking?');">
+          {% csrf_token %}
+          <button type="submit" class="btn-secondary">Cancel booking</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

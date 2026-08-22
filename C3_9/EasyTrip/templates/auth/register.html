@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Register — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .auth-wrapper {
+    min-height:calc(100vh - 120px); display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg,#1a1a2e,#0f3460); padding:2rem;
+  }
+  .auth-card { background:#fff; border-radius:16px; padding:2.5rem; width:100%; max-width:480px; box-shadow:0 20px 60px rgba(0,0,0,0.3); }
+  .auth-logo { text-align:center; font-size:1.6rem; font-weight:800; margin-bottom:1.25rem; }
+  .auth-logo span { color:var(--secondary); }
+  .auth-title { font-size:1.25rem; font-weight:700; margin-bottom:0.25rem; }
+  .auth-sub { color:var(--gray); font-size:0.88rem; margin-bottom:1.5rem; }
+  .auth-footer { text-align:center; margin-top:1.25rem; font-size:0.88rem; color:var(--gray); }
+  .auth-footer a { color:var(--primary); font-weight:600; text-decoration:none; }
+  .strength-bar { height:4px; border-radius:2px; margin-top:6px; background:#e9ecef; overflow:hidden; }
+  .strength-fill { height:100%; transition:width 0.3s,background 0.3s; width:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="auth-logo">Make<span>My</span>Trip</div>
+    <div class="auth-title">Create your account</div>
+    <div class="auth-sub">Join millions of happy travellers</div>
+
+    <div id="error-msg"></div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label>First Name</label>
+        <input class="form-control" type="text" id="first_name" placeholder="First name"/>
+      </div>
+      <div class="form-group">
+        <label>Last Name</label>
+        <input class="form-control" type="text" id="last_name" placeholder="Last name"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Username</label>
+      <input class="form-control" type="text" id="username" placeholder="Choose a username"/>
+    </div>
+    <div class="form-group">
+      <label>Email</label>
+      <input class="form-control" type="email" id="email" placeholder="your@email.com"/>
+    </div>
+    <div class="form-group">
+      <label>Phone Number</label>
+      <input class="form-control" type="tel" id="phone" placeholder="+91 XXXXX XXXXX"/>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <div style="position:relative">
+        <input class="form-control" type="password" id="password" placeholder="Min 8 characters" oninput="checkStrength(this.value)"/>
+        <span onclick="togglePwd('password')" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;color:var(--gray)">
+          <i class="fa fa-eye"></i>
+        </span>
+      </div>
+      <div class="strength-bar"><div class="strength-fill" id="strength-fill"></div></div>
+      <small id="strength-text" style="font-size:0.75rem;color:var(--gray)"></small>
+    </div>
+    <div class="form-group">
+      <label>Confirm Password</label>
+      <input class="form-control" type="password" id="confirm_password" placeholder="Re-enter password"/>
+    </div>
+    <div class="form-group" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="agree" style="width:auto"/>
+      <label for="agree" style="margin:0;font-size:0.85rem;color:var(--gray)">
+        I agree to the <a href="#" style="color:var(--primary)">Terms & Conditions</a>
+      </label>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%;padding:12px" onclick="doRegister()" id="reg-btn">
+      Create Account
+    </button>
+    <div class="auth-footer">Already have an account? <a href="/login/">Login</a></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  if (localStorage.getItem('mmt_token')) window.location.href = '/';
+
+  function togglePwd(id) {
+    const inp = document.getElementById(id);
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  }
+
+  function checkStrength(val) {
+    const fill = document.getElementById('strength-fill');
+    const txt  = document.getElementById('strength-text');
+    let score = 0;
+    if (val.length >= 8) score++;
+    if (/[A-Z]/.test(val)) score++;
+    if (/[0-9]/.test(val)) score++;
+    if (/[^A-Za-z0-9]/.test(val)) score++;
+    const labels = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+    const colors = ['', '#e8103a', '#f5a623', '#05a6e0', '#28a745'];
+    fill.style.width = (score * 25) + '%';
+    fill.style.background = colors[score] || '#e9ecef';
+    txt.textContent = labels[score] || '';
+    txt.style.color = colors[score] || '';
+  }
+
+  async function doRegister() {
+    const btn    = document.getElementById('reg-btn');
+    const errEl  = document.getElementById('error-msg');
+    errEl.innerHTML = '';
+
+    const payload = {
+      first_name:       document.getElementById('first_name').value.trim(),
+      last_name:        document.getElementById('last_name').value.trim(),
+      username:         document.getElementById('username').value.trim(),
+      email:            document.getElementById('email').value.trim(),
+      phone:            document.getElementById('phone').value.trim(),
+      password:         document.getElementById('password').value,
+      confirm_password: document.getElementById('confirm_password').value,
+    };
+
+    if (!document.getElementById('agree').checked) {
+      errEl.innerHTML = '<div class="alert alert-danger">Please agree to the Terms & Conditions.</div>';
+      return;
+    }
+    if (payload.password !== payload.confirm_password) {
+      errEl.innerHTML = '<div class="alert alert-danger">Passwords do not match.</div>';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Creating account...';
+
+    try {
+      const data = await api('/api/auth/register/', 'POST', payload);
+      localStorage.setItem('mmt_token', data.token);
+      localStorage.setItem('mmt_user', JSON.stringify(data.user));
+      showToast('Account created!', 'success');
+      setTimeout(() => window.location.href = '/', 800);
+    } catch(err) {
+      const msgs = Object.values(err).flat().join(' ');
+      errEl.innerHTML = `<div class="alert alert-danger">${msgs || 'Registration failed.'}</div>`;
+      btn.disabled = false;
+      btn.innerHTML = 'Create Account';
+    }
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,470 @@
+{% extends "base.html" %}
+{% block title %}MakeMyTrip – Flights, Hotels, Trains, Buses & Holidays{% endblock %}
+{% block extra_css %}
+<style>
+/* HERO */
+.hero{background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);
+      padding:2.5rem 2rem 0;color:#fff;overflow:hidden}
+.hero-text h1{font-size:2rem;font-weight:800;margin-bottom:.4rem}
+.hero-text p{color:#aac;margin-bottom:1.5rem}
+
+/* SEARCH BOX */
+.search-box{background:#fff;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.2);overflow:hidden}
+.search-tabs{display:flex;background:#f0f2f5;border-bottom:2px solid var(--border);overflow-x:auto}
+.search-tab{flex:1;min-width:80px;padding:13px 8px;border:none;background:none;cursor:pointer;
+            font-size:.85rem;color:var(--gray);display:flex;flex-direction:column;align-items:center;
+            gap:4px;transition:all .2s;font-weight:500;white-space:nowrap}
+.search-tab i{font-size:1.15rem}
+.search-tab.active{background:#fff;color:var(--primary);border-bottom:3px solid var(--primary)}
+.search-panel{display:none;padding:1.5rem}
+.search-panel.active{display:block}
+
+/* SEARCH FIELDS */
+.search-row{display:flex;gap:1rem;align-items:flex-end;flex-wrap:wrap}
+.sf{flex:1;min-width:120px}
+.sf label{font-size:.75rem;font-weight:700;color:var(--gray);text-transform:uppercase;
+          letter-spacing:.5px;margin-bottom:4px;display:block}
+.sf input,.sf select{width:100%;border:none;border-bottom:2px solid var(--border);
+                     padding:8px 4px;font-size:1rem;outline:none;background:transparent;
+                     transition:border-color .2s}
+.sf input:focus,.sf select:focus{border-bottom-color:var(--primary)}
+.trip-toggle{display:flex;gap:1.25rem;margin-bottom:1rem}
+.trip-toggle label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.9rem;
+                   font-weight:500}
+
+/* OFFERS STRIP */
+.offers-strip{background:linear-gradient(90deg,#fff3cd,#ffe4b5);padding:10px 2rem;
+              display:flex;gap:2rem;overflow-x:auto;font-size:.82rem;align-items:center}
+.offer-item{white-space:nowrap;color:#856404;display:flex;align-items:center;gap:5px}
+.offer-item strong{color:var(--primary)}
+
+
+/* DESTINATION CARDS */
+.dest-card{border-radius:12px;overflow:hidden;position:relative;cursor:pointer;
+           transition:transform .2s;height:180px;background:linear-gradient(135deg,#667eea,#764ba2)}
+.dest-card:hover{transform:translateY(-4px)}
+.dest-card img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.dest-info{position:absolute;bottom:0;left:0;right:0;
+           background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;padding:1rem}
+.dest-info h4{font-size:.95rem;margin-bottom:2px}
+.dest-info p{font-size:.75rem;opacity:.9}
+
+/* PACKAGE CARDS */
+.pkg-card{border-radius:12px;overflow:hidden;background:#fff;box-shadow:var(--shadow);
+          transition:transform .2s;cursor:pointer}
+.pkg-card:hover{transform:translateY(-4px)}
+.pkg-card .pkg-img{height:160px;background:linear-gradient(135deg,#f093fb,#f5576c);
+                   position:relative;display:flex;align-items:center;justify-content:center}
+.pkg-card .pkg-img i{font-size:3rem;color:rgba(255,255,255,.4)}
+.pkg-card .pkg-body{padding:1rem}
+.pkg-card h4{font-size:.92rem;font-weight:700;margin-bottom:2px}
+.pkg-card .pkg-meta{font-size:.75rem;color:var(--gray);margin-bottom:6px}
+.pkg-card .pkg-price{color:var(--primary);font-weight:800;font-size:1rem}
+.discount-tag{background:var(--primary);color:#fff;font-size:.7rem;padding:2px 6px;
+              border-radius:4px;margin-left:6px}
+
+/* ROUTE CARDS */
+.route-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:1rem;
+            cursor:pointer;transition:transform .2s;border-left:4px solid var(--secondary)}
+.route-card:hover{transform:translateY(-2px)}
+.route-card .route-cities{font-weight:700;display:flex;align-items:center;gap:6px;font-size:.95rem}
+.route-card .route-price{color:var(--primary);font-size:.9rem;margin-top:4px}
+
+/* WHY US */
+.why-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5rem}
+.why-item{text-align:center;padding:1.5rem 1rem;background:#fff;border-radius:12px;
+          box-shadow:var(--shadow)}
+.why-item i{font-size:2rem;color:var(--secondary);margin-bottom:.75rem;display:block}
+.why-item h4{font-size:.95rem;font-weight:700;margin-bottom:4px}
+.why-item p{font-size:.8rem;color:var(--gray)}
+
+/* APP BANNER */
+.app-banner{background:linear-gradient(135deg,#1a1a2e,#0f3460);padding:2.5rem;
+            display:flex;align-items:center;gap:2rem;border-radius:16px;color:#fff}
+.app-banner h3{font-size:1.3rem;font-weight:700;margin-bottom:.5rem}
+.app-banner p{color:#aac;font-size:.88rem;margin-bottom:1rem}
+.app-btns{display:flex;gap:.75rem;flex-wrap:wrap}
+.app-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);
+         color:#fff;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:.85rem;
+         display:flex;align-items:center;gap:8px;transition:background .2s}
+.app-btn:hover{background:rgba(255,255,255,.2)}
+
+@media(max-width:768px){
+  .hero-text h1{font-size:1.4rem}
+  .search-row{flex-direction:column}
+  .why-grid{grid-template-columns:repeat(2,1fr)}
+  .app-banner{flex-direction:column}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- ── HERO ── -->
+<div class="hero">
+  <div class="hero-text">
+    <h1>Book Flights, Hotels, Trains, Buses & Holidays</h1>
+    <p>Millions of options · Best price guarantee · 24/7 support</p>
+  </div>
+
+  <div class="search-box">
+    <!-- tabs -->
+    <div class="search-tabs">
+      <button class="search-tab active" onclick="switchTab('flights',this)"><i class="fa fa-plane"></i>Flights</button>
+      <button class="search-tab" onclick="switchTab('hotels',this)"><i class="fa fa-hotel"></i>Hotels</button>
+      <button class="search-tab" onclick="switchTab('trains',this)"><i class="fa fa-train"></i>Trains</button>
+      <button class="search-tab" onclick="switchTab('buses',this)"><i class="fa fa-bus"></i>Buses</button>
+      <button class="search-tab" onclick="switchTab('holidays',this)"><i class="fa fa-umbrella-beach"></i>Holidays</button>
+    </div>
+
+    <!-- FLIGHTS -->
+    <div class="search-panel active" id="panel-flights">
+      <div class="trip-toggle">
+        <label><input type="radio" name="trip" value="one" checked onchange="toggleReturn(this)"> One Way</label>
+        <label><input type="radio" name="trip" value="round" onchange="toggleReturn(this)"> Round Trip</label>
+      </div>
+      <div class="search-row">
+        <div class="sf" style="flex:1.5">
+          <label>From</label>
+          <input type="text" id="f-origin" placeholder="City or airport" list="airport-list"/>
+        </div>
+        <div class="sf" style="flex:1.5">
+          <label>To</label>
+          <input type="text" id="f-dest" placeholder="City or airport" list="airport-list"/>
+        </div>
+        <div class="sf">
+          <label>Departure</label>
+          <input type="date" id="f-date"/>
+        </div>
+        <div class="sf" id="f-return-wrap" style="display:none">
+          <label>Return</label>
+          <input type="date" id="f-return"/>
+        </div>
+        <div class="sf" style="max-width:90px">
+          <label>Travellers</label>
+          <input type="number" id="f-pax" value="1" min="1" max="9"/>
+        </div>
+        <div class="sf" style="max-width:150px">
+          <label>Class</label>
+          <select id="f-class">
+            <option value="ECONOMY">Economy</option>
+            <option value="PREMIUM_ECONOMY">Premium Economy</option>
+            <option value="BUSINESS">Business</option>
+            <option value="FIRST">First Class</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-lg" onclick="goFlights()">
+          <i class="fa fa-search"></i> Search
+        </button>
+      </div>
+    </div>
+
+    <!-- HOTELS -->
+    <div class="search-panel" id="panel-hotels">
+      <div class="search-row">
+        <div class="sf" style="flex:2">
+          <label>City / Hotel / Area</label>
+          <input type="text" id="h-city" placeholder="e.g. Goa, Mumbai, Jaipur"/>
+        </div>
+        <div class="sf">
+          <label>Check-In</label>
+          <input type="date" id="h-ci"/>
+        </div>
+        <div class="sf">
+          <label>Check-Out</label>
+          <input type="date" id="h-co"/>
+        </div>
+        <div class="sf" style="max-width:110px">
+          <label>Guests</label>
+          <input type="number" id="h-guests" value="2" min="1"/>
+        </div>
+        <button class="btn btn-primary btn-lg" onclick="goHotels()">
+          <i class="fa fa-search"></i> Search
+        </button>
+      </div>
+    </div>
+
+    <!-- TRAINS -->
+    <div class="search-panel" id="panel-trains">
+      <div class="search-row">
+        <div class="sf" style="flex:1.5">
+          <label>From Station</label>
+          <input type="text" id="t-from" placeholder="Station or code"/>
+        </div>
+        <div class="sf" style="flex:1.5">
+          <label>To Station</label>
+          <input type="text" id="t-to" placeholder="Station or code"/>
+        </div>
+        <div class="sf">
+          <label>Journey Date</label>
+          <input type="date" id="t-date"/>
+        </div>
+        <div class="sf" style="max-width:140px">
+          <label>Class</label>
+          <select id="t-class">
+            <option value="">All Classes</option>
+            <option value="SL">Sleeper (SL)</option>
+            <option value="3A">Third AC (3A)</option>
+            <option value="2A">Second AC (2A)</option>
+            <option value="1A">First AC (1A)</option>
+            <option value="CC">Chair Car (CC)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-lg" onclick="goTrains()">
+          <i class="fa fa-search"></i> Search
+        </button>
+      </div>
+    </div>
+
+    <!-- BUSES -->
+    <div class="search-panel" id="panel-buses">
+      <div class="search-row">
+        <div class="sf" style="flex:1.5">
+          <label>From City</label>
+          <input type="text" id="b-from" placeholder="e.g. Delhi"/>
+        </div>
+        <div class="sf" style="flex:1.5">
+          <label>To City</label>
+          <input type="text" id="b-to" placeholder="e.g. Jaipur"/>
+        </div>
+        <div class="sf">
+          <label>Journey Date</label>
+          <input type="date" id="b-date"/>
+        </div>
+        <button class="btn btn-primary btn-lg" onclick="goBuses()">
+          <i class="fa fa-search"></i> Search
+        </button>
+      </div>
+    </div>
+
+    <!-- HOLIDAYS -->
+    <div class="search-panel" id="panel-holidays">
+      <div class="search-row">
+        <div class="sf" style="flex:2">
+          <label>Destination</label>
+          <input type="text" id="hol-dest" placeholder="e.g. Goa, Kerala, Manali"/>
+        </div>
+        <div class="sf">
+          <label>Travel Month</label>
+          <input type="month" id="hol-month"/>
+        </div>
+        <div class="sf" style="max-width:100px">
+          <label>Persons</label>
+          <input type="number" id="hol-pax" value="2" min="1"/>
+        </div>
+        <button class="btn btn-primary btn-lg" onclick="goHolidays()">
+          <i class="fa fa-search"></i> Search
+        </button>
+      </div>
+    </div>
+  </div><!-- end search-box -->
+</div><!-- end hero -->
+
+<datalist id="airport-list">
+  <option value="Delhi (DEL)"><option value="Mumbai (BOM)">
+  <option value="Bangalore (BLR)"><option value="Chennai (MAA)">
+  <option value="Kolkata (CCU)"><option value="Hyderabad (HYD)">
+  <option value="Goa (GOI)"><option value="Jaipur (JAI)">
+  <option value="Ahmedabad (AMD)"><option value="Pune (PNQ)">
+</datalist>
+
+<!-- OFFERS STRIP -->
+<div class="offers-strip">
+  <span class="offer-item">✈️ <strong>FLYDEAL</strong> — 15% off on flights</span>
+  <span class="offer-item">🏨 <strong>MMTSALE20</strong> — 20% off hotels, max ₹500</span>
+  <span class="offer-item">🎁 <strong>FIRST100</strong> — ₹100 off your first booking</span>
+  <span class="offer-item">🚌 New bus routes · Book now</span>
+  <span class="offer-item">🏖️ Goa packages from ₹8,999/person</span>
+</div>
+
+<!-- POPULAR DESTINATIONS -->
+<div class="section" style="background:#fff">
+  <div class="section-title">
+    Popular Destinations
+    <a href="/hotels/" class="btn btn-sm btn-secondary">View All</a>
+  </div>
+  <div class="grid-4">
+    {% for city in destinations %}
+    {% with c=city.city|lower %}
+    <div class="dest-card" onclick="window.location='/hotels/?city={{ city.city }}'">
+      <img alt="{{ city.city }}"
+        src="{% if 'goa' in c %}https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=500&q=80
+             {% elif 'mumbai' in c %}https://images.unsplash.com/photo-1529253355930-ddbe423a2ac7?w=500&q=80
+             {% elif 'delhi' in c %}https://images.unsplash.com/photo-1587474260584-136574528ed5?w=500&q=80
+             {% elif 'jaipur' in c %}https://images.unsplash.com/photo-1599661046289-e31897846e41?w=500&q=80
+             {% elif 'manali' in c %}https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=500&q=80
+             {% elif 'kerala' in c %}https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=500&q=80
+             {% elif 'agra' in c %}https://images.unsplash.com/photo-1564507592333-c60657eea523?w=500&q=80
+             {% elif 'shimla' in c %}https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=500&q=80
+             {% elif 'kashmir' in c or 'srinagar' in c %}https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=500&q=80
+             {% elif 'kolkata' in c %}https://images.unsplash.com/photo-1558431382-27e303142255?w=500&q=80
+             {% elif 'bangalore' in c or 'bengaluru' in c %}https://images.unsplash.com/photo-1596176530529-78163a4f7af2?w=500&q=80
+             {% elif 'chennai' in c %}https://images.unsplash.com/photo-1582510003544-4d00b7f74220?w=500&q=80
+             {% elif 'udaipur' in c %}https://images.unsplash.com/photo-1599661046289-e31897846e41?w=500&q=80
+             {% elif 'rishikesh' in c %}https://images.unsplash.com/photo-1500534623283-312aade485b7?w=500&q=80
+             {% else %}https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=500&q=80
+             {% endif %}"/>
+      <div class="dest-info">
+        <h4>{{ city.city }}</h4>
+        <p>{{ city.hotels }} hotels · from ₹{{ city.starting_price }}</p>
+      </div>
+    </div>
+    {% endwith %}
+    {% endfor %}
+  </div>
+</div>
+
+<!-- FEATURED PACKAGES -->
+<div class="section">
+  <div class="section-title">
+    Featured Holiday Packages
+    <a href="/holidays/" class="btn btn-sm btn-secondary">View All</a>
+  </div>
+  <div class="grid-4">
+    {% for pkg in packages %}
+    <div class="pkg-card" onclick="window.location='/holidays/{{ pkg.id }}/'">
+      <div class="pkg-img">
+        {% if pkg.thumbnail %}
+        <img src="{{ pkg.thumbnail.url }}" alt="{{ pkg.title }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"/>
+        {% else %}
+        {% with dest=pkg.destination|lower %}
+        <img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" alt="{{ pkg.title }}"
+          src="{% if 'mathura' in dest %}https://images.unsplash.com/photo-1591793700494-2d9a8cf1aaee?w=500&q=80
+               {% elif 'amritsar' in dest %}https://images.unsplash.com/photo-1588096344356-9b6c9ee84c50?w=500&q=80
+               {% elif 'rishikesh' in dest %}https://images.unsplash.com/photo-1500534623283-312aade485b7?w=500&q=80
+               {% elif 'varanasi' in dest %}https://images.unsplash.com/photo-1561361058-c24cecae35ca?w=500&q=80
+               {% elif 'puri' in dest %}https://images.unsplash.com/photo-1545569341-9eb8b30979d9?w=500&q=80
+               {% elif 'mussoorie' in dest or 'shimla' in dest or 'manali' in dest or 'himachal' in dest %}https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=500&q=80
+               {% elif 'corbett' in dest %}https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?w=500&q=80
+               {% elif 'goa' in dest %}https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=500&q=80
+               {% elif 'kerala' in dest or 'munnar' in dest or 'alleppey' in dest %}https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=500&q=80
+               {% elif 'kashmir' in dest or 'srinagar' in dest %}https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=500&q=80
+               {% elif 'jaipur' in dest or 'rajasthan' in dest or 'udaipur' in dest or 'jodhpur' in dest %}https://images.unsplash.com/photo-1599661046289-e31897846e41?w=500&q=80
+               {% elif 'andaman' in dest or 'maldives' in dest %}https://images.unsplash.com/photo-1573843981267-be1999ff37cd?w=500&q=80
+               {% elif 'ooty' in dest or 'coorg' in dest %}https://images.unsplash.com/photo-1580289142146-a4a9d6536a1e?w=500&q=80
+               {% elif 'thailand' in dest or 'bangkok' in dest or 'phuket' in dest %}https://images.unsplash.com/photo-1528181304800-259b08848526?w=500&q=80
+               {% elif 'chopta' in dest or 'tungnath' in dest or 'trek' in dest %}https://images.unsplash.com/photo-1551632811-561732d1e306?w=500&q=80
+               {% elif 'darjeeling' in dest %}https://images.unsplash.com/photo-1544634076-a90160ddf22e?w=500&q=80
+               {% elif 'ranthambore' in dest or 'tiger' in dest or 'safari' in dest %}https://images.unsplash.com/photo-1549366021-9f761d450615?w=500&q=80
+               {% elif 'tirupati' in dest or 'shirdi' in dest %}https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=500&q=80
+               {% elif 'kedarnath' in dest or 'char dham' in dest or 'uttarakhand' in dest or 'gangotri' in dest or 'yamunotri' in dest or 'badrinath' in dest or 'leh' in dest or 'ladakh' in dest or 'spiti' in dest or 'auli' in dest %}https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=500&q=80
+               {% elif 'kaziranga' in dest or 'sundarban' in dest %}https://images.unsplash.com/photo-1549366021-9f761d450615?w=500&q=80
+               {% elif 'meghalaya' in dest %}https://images.unsplash.com/photo-1551632811-561732d1e306?w=500&q=80
+               {% elif 'hampi' in dest or 'badami' in dest %}https://images.unsplash.com/photo-1599661046289-e31897846e41?w=500&q=80
+               {% else %}https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=500&q=80
+               {% endif %}"/>
+        {% endwith %}
+        {% endif %}
+        {% if pkg.is_featured %}
+        <span style="position:absolute;top:8px;left:8px;background:var(--primary);color:#fff;font-size:.7rem;padding:2px 8px;border-radius:4px;font-weight:700">Featured</span>
+        {% endif %}
+      </div>
+      <div class="pkg-body">
+        <h4>{{ pkg.title }}</h4>
+        <div class="pkg-meta">
+          <i class="fa fa-map-marker-alt"></i> {{ pkg.destination }} &bull;
+          <i class="fa fa-moon"></i> {{ pkg.duration_nights }}N/{{ pkg.duration_days }}D
+        </div>
+        <div class="pkg-price">
+          ₹{{ pkg.price_per_person }}<span style="font-size:.75rem;font-weight:400;color:var(--gray)">/person</span>
+          {% if pkg.original_price %}<span class="discount-tag">{{ pkg.discount_percent }}% off</span>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <p style="color:var(--gray);grid-column:1/-1">No packages available.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- POPULAR FLIGHT ROUTES -->
+<div class="section" style="background:#fff">
+  <div class="section-title">Popular Flight Routes</div>
+  <div class="grid-3">
+    {% for r in routes %}
+    <div class="route-card" onclick="window.location='/flights/?origin={{ r.from_code }}&destination={{ r.to_code }}'">
+      <div class="route-cities">
+        {{ r.from }} <i class="fa fa-long-arrow-alt-right" style="color:var(--secondary)"></i> {{ r.to }}
+      </div>
+      <div class="route-price">from ₹{{ r.starting_price }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- WHY US -->
+<div class="section">
+  <div class="section-title" style="justify-content:center">Why Choose MakeMyTrip?</div>
+  <div class="why-grid">
+    <div class="why-item"><i class="fa fa-shield-alt"></i><h4>Secure Booking</h4><p>256-bit SSL encryption on all payments</p></div>
+    <div class="why-item"><i class="fa fa-tag"></i><h4>Best Price</h4><p>Find it cheaper? We'll match the price</p></div>
+    <div class="why-item"><i class="fa fa-headset"></i><h4>24/7 Support</h4><p>Round-the-clock customer assistance</p></div>
+    <div class="why-item"><i class="fa fa-undo"></i><h4>Easy Cancellations</h4><p>Hassle-free refunds on eligible bookings</p></div>
+  </div>
+</div>
+
+<!-- APP BANNER -->
+<div class="section" style="background:#f0f2f5">
+  <div class="app-banner">
+    <div style="flex:1">
+      <h3>Download the MakeMyTrip App</h3>
+      <p>Get exclusive app-only deals, real-time alerts and manage bookings on the go.</p>
+      <div class="app-btns">
+        <button class="app-btn"><i class="fab fa-apple" style="font-size:1.2rem"></i> App Store</button>
+        <button class="app-btn"><i class="fab fa-google-play" style="font-size:1.2rem"></i> Google Play</button>
+      </div>
+    </div>
+    <div style="font-size:6rem;opacity:.2"><i class="fa fa-mobile-alt"></i></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const today = new Date().toISOString().split('T')[0];
+document.querySelectorAll('input[type=date]').forEach(e=>e.min=today);
+document.querySelectorAll('input[type=month]').forEach(e=>e.min=today.slice(0,7));
+
+function switchTab(name,el){
+  document.querySelectorAll('.search-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.search-panel').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+}
+function toggleReturn(el){
+  document.getElementById('f-return-wrap').style.display=el.value==='round'?'block':'none';
+}
+function extractCode(v){const m=v.match(/\(([A-Z]{3})\)/);return m?m[1]:v.trim().toUpperCase()}
+function goFlights(){
+  const o=extractCode(document.getElementById('f-origin').value);
+  const d=extractCode(document.getElementById('f-dest').value);
+  const dt=document.getElementById('f-date').value;
+  if(!o||!d||!dt){showToast('Please fill all fields','error');return}
+  location.href=`/flights/?origin=${o}&destination=${d}&date=${dt}&passengers=${document.getElementById('f-pax').value}&cabin_class=${document.getElementById('f-class').value}`;
+}
+function goHotels(){
+  const city=document.getElementById('h-city').value.trim();
+  const ci=document.getElementById('h-ci').value;
+  const co=document.getElementById('h-co').value;
+  if(!city||!ci||!co){showToast('Please fill all fields','error');return}
+  location.href=`/hotels/?city=${encodeURIComponent(city)}&checkin=${ci}&checkout=${co}`;
+}
+function goTrains(){
+  const o=document.getElementById('t-from').value.trim().toUpperCase();
+  const d=document.getElementById('t-to').value.trim().toUpperCase();
+  const dt=document.getElementById('t-date').value;
+  if(!o||!d||!dt){showToast('Please fill all fields','error');return}
+  location.href=`/trains/?origin=${o}&destination=${d}&date=${dt}`;
+}
+function goBuses(){
+  const o=document.getElementById('b-from').value.trim();
+  const d=document.getElementById('b-to').value.trim();
+  const dt=document.getElementById('b-date').value;
+  if(!o||!d||!dt){showToast('Please fill all fields','error');return}
+  location.href=`/buses/?origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&date=${dt}`;
+}
+function goHolidays(){
+  const dest=document.getElementById('hol-dest').value.trim();
+  location.href=`/holidays/${dest?'?destination='+encodeURIComponent(dest):''}`;
+}
+</script>
+{% endblock %}

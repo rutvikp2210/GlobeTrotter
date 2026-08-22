@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}My Trips — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .page-wrap { max-width:960px; margin:0 auto; padding:2rem; }
+  .page-title { font-size:1.5rem; font-weight:700; margin-bottom:1.5rem; color:var(--dark); display:flex; align-items:center; gap:10px; }
+  .booking-tabs { display:flex; gap:0; margin-bottom:1.5rem; background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
+  .b-tab { flex:1; padding:12px; border:none; background:none; cursor:pointer; font-size:0.88rem; color:var(--gray); transition:all 0.2s; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .b-tab i { font-size:1.2rem; }
+  .b-tab.active { background:var(--dark); color:#fff; }
+
+  .booking-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:1rem; overflow:hidden; }
+  .booking-header { padding:1rem 1.25rem; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); background:#fafafa; }
+  .booking-id { font-size:0.78rem; color:var(--gray); }
+  .booking-body { padding:1.25rem; display:flex; align-items:center; gap:1.25rem; }
+  .booking-icon { width:52px; height:52px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0; }
+  .booking-icon.FLIGHT  { background:#e3f4f9; color:var(--secondary); }
+  .booking-icon.HOTEL   { background:#fff3cd; color:#856404; }
+  .booking-icon.TRAIN   { background:#e9fbe9; color:#155724; }
+  .booking-icon.BUS     { background:#fdecea; color:var(--primary); }
+  .booking-icon.HOLIDAY { background:#f3e9ff; color:#6610f2; }
+  .booking-info { flex:1; }
+  .booking-title { font-weight:700; margin-bottom:3px; }
+  .booking-meta { font-size:0.82rem; color:var(--gray); }
+  .booking-amount { text-align:right; }
+  .booking-amount .amount { font-size:1.1rem; font-weight:800; color:var(--dark); }
+  .empty-state { text-align:center; padding:4rem; color:var(--gray); }
+  .empty-state i { font-size:4rem; opacity:0.3; margin-bottom:1rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <div class="page-title"><i class="fa fa-suitcase-rolling" style="color:var(--secondary)"></i> My Trips</div>
+
+  <div class="booking-tabs">
+    <button class="b-tab active" onclick="loadBookings('',this)"><i class="fa fa-list"></i> All</button>
+    <button class="b-tab" onclick="loadBookings('FLIGHT',this)"><i class="fa fa-plane"></i> Flights</button>
+    <button class="b-tab" onclick="loadBookings('HOTEL',this)"><i class="fa fa-hotel"></i> Hotels</button>
+    <button class="b-tab" onclick="loadBookings('TRAIN',this)"><i class="fa fa-train"></i> Trains</button>
+    <button class="b-tab" onclick="loadBookings('BUS',this)"><i class="fa fa-bus"></i> Buses</button>
+    <button class="b-tab" onclick="loadBookings('HOLIDAY',this)"><i class="fa fa-umbrella-beach"></i> Holidays</button>
+  </div>
+
+  <div id="bookings-list">
+    <div style="text-align:center;padding:3rem">
+      <div class="spinner" style="width:40px;height:40px;border-color:rgba(0,0,0,0.1);border-top-color:var(--primary);margin:auto"></div>
+      <p style="color:var(--gray);margin-top:1rem">Loading your trips...</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  if (!localStorage.getItem('mmt_token')) window.location.href = '/login/?next=/bookings/';
+
+  const ICONS = { FLIGHT:'fa-plane', HOTEL:'fa-hotel', TRAIN:'fa-train', BUS:'fa-bus', HOLIDAY:'fa-umbrella-beach' };
+  const STATUS_BADGE = { CONFIRMED:'success', PENDING:'warning', CANCELLED:'danger', COMPLETED:'info', FAILED:'danger' };
+
+  document.addEventListener('DOMContentLoaded', () => loadBookings('', document.querySelector('.b-tab.active')));
+
+  async function loadBookings(type, el) {
+    document.querySelectorAll('.b-tab').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    const list = document.getElementById('bookings-list');
+    list.innerHTML = `<div style="text-align:center;padding:3rem"><div class="spinner" style="width:36px;height:36px;border-color:rgba(0,0,0,0.1);border-top-color:var(--primary);margin:auto"></div></div>`;
+
+    try {
+      const url = '/api/bookings/' + (type ? '?type=' + type : '');
+      const data = await api(url);
+      const bookings = data.results || data;
+
+      if (!bookings.length) {
+        list.innerHTML = `<div class="empty-state"><i class="fa fa-suitcase-rolling"></i><p>No bookings found.</p><a href="/" class="btn btn-primary" style="margin-top:1rem">Start Exploring</a></div>`;
+        return;
+      }
+
+      list.innerHTML = bookings.map(b => `
+        <div class="booking-card" onclick="window.location='/bookings/${b.booking_id}/'">
+          <div class="booking-header">
+            <div>
+              <div style="font-weight:700;font-size:0.95rem">${b.booking_id}</div>
+              <div class="booking-id">${new Date(b.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div>
+            </div>
+            <span class="badge badge-${STATUS_BADGE[b.status] || 'info'}">${b.status}</span>
+          </div>
+          <div class="booking-body">
+            <div class="booking-icon ${b.booking_type}"><i class="fa ${ICONS[b.booking_type] || 'fa-ticket-alt'}"></i></div>
+            <div class="booking-info">
+              <div class="booking-title">${b.booking_type.charAt(0)+b.booking_type.slice(1).toLowerCase()} Booking</div>
+              <div class="booking-meta">${getBookingMeta(b)}</div>
+            </div>
+            <div class="booking-amount">
+              <div class="amount">₹${Number(b.final_amount).toLocaleString('en-IN')}</div>
+              ${b.status === 'PENDING' ? `<a href="/payment/${b.booking_id}/" class="btn btn-primary btn-sm" style="margin-top:6px" onclick="event.stopPropagation()">Pay Now</a>` : ''}
+              ${b.status === 'CONFIRMED' ? `<button class="btn btn-sm" style="margin-top:6px;border:1px solid var(--primary);color:var(--primary)" onclick="cancelBooking(event,'${b.booking_id}')">Cancel</button>` : ''}
+            </div>
+          </div>
+        </div>`).join('');
+    } catch(e) {
+      list.innerHTML = `<div class="empty-state"><p>Failed to load bookings. Please try again.</p></div>`;
+    }
+  }
+
+  function getBookingMeta(b) {
+    if (b.flight_booking) return `Flight · ${b.flight_booking.cabin_class} · ${b.flight_booking.passengers?.length || 1} passenger(s)`;
+    if (b.hotel_booking)  return `${b.hotel_booking.rooms} room(s) · ${b.hotel_booking.nights} night(s)`;
+    if (b.train_booking)  return `Train · ${b.train_booking.journey_date}`;
+    if (b.bus_booking)    return `Bus · ${b.bus_booking.journey_date}`;
+    if (b.holiday_booking) return `${b.holiday_booking.num_adults} adults · ${b.holiday_booking.num_children} children`;
+    return '';
+  }
+
+  async function cancelBooking(e, bookingId) {
+    e.stopPropagation();
+    if (!confirm('Are you sure you want to cancel this booking? You will get a 50% refund.')) return;
+    try {
+      const data = await api(`/api/bookings/${bookingId}/cancel/`, 'POST', { reason: 'User requested cancellation' });
+      showToast(`Cancelled. ₹${data.refund_amount} added to your wallet.`, 'success');
+      loadBookings('', document.querySelector('.b-tab.active'));
+    } catch(e) {
+      showToast(e.error || 'Cancellation failed.', 'error');
+    }
+  }
+</script>
+{% endblock %}

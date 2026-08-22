@@ -1,0 +1,34 @@
+{% extends "frontend/base.html" %}
+{% block title %}My bookings{% endblock %}
+{% block back_button %}{% endblock %}
+
+{% block content %}
+<h1 style="font-size:1.7rem;margin-bottom:20px;">My bookings</h1>
+
+{% if bookings %}
+  <div style="display:flex;flex-direction:column;gap:14px;">
+  {% for booking in bookings %}
+    <a href="{% url 'frontend:booking_detail' booking.pk %}" style="text-decoration:none;">
+      <div class="ticket" style="animation:none;">
+        <div class="ticket-main" style="padding:18px 24px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div class="eyebrow">{{ booking.get_booking_type_display }}</div>
+            <p class="mono" style="margin-top:4px;color:var(--charcoal);">{{ booking.booking_id }}</p>
+          </div>
+          <div style="text-align:right;">
+            <span class="status-pill status-{{ booking.status|lower }}">{{ booking.get_status_display }}</span>
+            <p style="margin-top:6px;font-weight:600;">₹{{ booking.final_amount }}</p>
+          </div>
+        </div>
+      </div>
+    </a>
+  {% endfor %}
+  </div>
+{% else %}
+  <div class="ticket" style="animation:none;">
+    <div class="ticket-main" style="text-align:center;padding:48px 24px;">
+      <p style="color:var(--muted);">No bookings yet — once you book a flight, hotel, train, bus, or holiday, it'll show up here.</p>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

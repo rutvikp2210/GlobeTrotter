@@ -1,0 +1,47 @@
+{% extends "frontend/base.html" %}
+{% block title %}Create an account{% endblock %}
+{% block back_button %}{% endblock %}
+
+{% block content %}
+<div style="max-width:380px;margin:40px auto 0;">
+  <div class="eyebrow" style="text-align:center;">Get started</div>
+  <h1 style="font-size:1.8rem;margin-top:8px;text-align:center;">Create an account</h1>
+
+  <div class="ticket" style="margin-top:24px;">
+    <div class="ticket-main">
+      {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="field-row">
+          <label for="id_username">Username</label>
+          <input type="text" id="id_username" name="username" autocomplete="username" required autofocus>
+        </div>
+        <div class="field-row">
+          <label for="id_email">Email</label>
+          <input type="email" id="id_email" name="email" autocomplete="email" required>
+        </div>
+        <div class="field-row">
+          <label for="id_phone">Phone</label>
+          <input type="tel" id="id_phone" name="phone" autocomplete="tel" required>
+        </div>
+        <div class="field-row">
+          <label for="id_password">Password</label>
+          <input type="password" id="id_password" name="password" autocomplete="new-password" required>
+        </div>
+        <div class="field-row">
+          <label for="id_password2">Confirm password</label>
+          <input type="password" id="id_password2" name="password2" autocomplete="new-password" required>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;margin-top:6px;">Create account</button>
+      </form>
+
+      <p style="text-align:center;font-size:0.88rem;color:var(--muted);margin-top:20px;">
+        Already have an account? <a href="{% url 'frontend:login' %}" style="color:var(--marigold-dark);font-weight:600;">Log in</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

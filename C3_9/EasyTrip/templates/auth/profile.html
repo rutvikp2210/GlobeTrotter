@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}My Profile — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .profile-wrap { max-width:900px; margin:0 auto; padding:2rem; display:flex; gap:2rem; }
+  .profile-sidebar { width:220px; flex-shrink:0; }
+  .profile-main { flex:1; }
+  .profile-nav { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
+  .profile-nav-item { padding:12px 18px; border-left:3px solid transparent; cursor:pointer; font-size:0.9rem; display:flex; align-items:center; gap:10px; transition:all 0.2s; }
+  .profile-nav-item:hover { background:#f8f9fa; }
+  .profile-nav-item.active { border-left-color:var(--primary); color:var(--primary); background:#ffeef2; font-weight:600; }
+  .section-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:1.5rem; margin-bottom:1.25rem; }
+  .s-title { font-weight:700; font-size:1rem; margin-bottom:1.25rem; padding-bottom:8px; border-bottom:1px solid var(--border); }
+  .avatar { width:80px; height:80px; border-radius:50%; background:var(--secondary); color:#fff; font-size:2rem; display:flex; align-items:center; justify-content:center; margin-bottom:1rem; }
+  .wallet-balance { font-size:2rem; font-weight:800; color:var(--dark); }
+  .wallet-sub { color:var(--gray); font-size:0.85rem; }
+  .add-money-row { display:flex; gap:8px; margin-top:1rem; }
+  @media(max-width:768px) { .profile-wrap { flex-direction:column; } .profile-sidebar { width:100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="profile-wrap">
+  <div class="profile-sidebar">
+    <div class="profile-nav">
+      <div class="profile-nav-item active" onclick="switchTab('overview',this)"><i class="fa fa-user"></i> Overview</div>
+      <div class="profile-nav-item" onclick="switchTab('wallet',this)"><i class="fa fa-wallet"></i> MMT Wallet</div>
+      <div class="profile-nav-item" onclick="switchTab('travelers',this)"><i class="fa fa-users"></i> Saved Travellers</div>
+      <div class="profile-nav-item" onclick="switchTab('notifications',this)"><i class="fa fa-bell"></i> Notifications</div>
+      <div class="profile-nav-item" onclick="window.location='/bookings/'"><i class="fa fa-suitcase-rolling"></i> My Trips</div>
+      <div class="profile-nav-item" style="color:var(--primary)" onclick="logout()"><i class="fa fa-sign-out-alt"></i> Logout</div>
+    </div>
+  </div>
+
+  <div class="profile-main">
+    <!-- OVERVIEW -->
+    <div id="tab-overview">
+      <div class="section-card">
+        <div class="s-title">Personal Information</div>
+        <div style="display:flex;align-items:flex-start;gap:1.5rem">
+          <div>
+            <div class="avatar" id="avatar-text">U</div>
+            <button class="btn btn-outline btn-sm" style="color:var(--secondary);border-color:var(--secondary)"><i class="fa fa-camera"></i> Photo</button>
+          </div>
+          <div style="flex:1">
+            <div class="grid-2">
+              <div class="form-group">
+                <label>First Name</label>
+                <input class="form-control" id="first_name"/>
+              </div>
+              <div class="form-group">
+                <label>Last Name</label>
+                <input class="form-control" id="last_name"/>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Email</label>
+              <input class="form-control" type="email" id="email"/>
+            </div>
+            <div class="form-group">
+              <label>Phone</label>
+              <input class="form-control" type="tel" id="phone"/>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Date of Birth</label>
+                <input class="form-control" type="date" id="date_of_birth"/>
+              </div>
+              <div class="form-group">
+                <label>Gender</label>
+                <select class="form-control" id="gender">
+                  <option value="">Select</option>
+                  <option value="M">Male</option>
+                  <option value="F">Female</option>
+                  <option value="O">Other</option>
+                </select>
+              </div>
+            </div>
+            <div id="profile-msg"></div>
+            <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WALLET -->
+    <div id="tab-wallet" style="display:none">
+      <div class="section-card">
+        <div class="s-title"><i class="fa fa-wallet" style="color:var(--secondary)"></i> MMT Wallet</div>
+        <div class="wallet-balance" id="wallet-bal">₹0</div>
+        <div class="wallet-sub">Available Balance</div>
+        <div class="add-money-row">
+          <input class="form-control" type="number" id="add-amount" placeholder="Enter amount" style="max-width:180px"/>
+          <button class="btn btn-primary" onclick="addMoney()"><i class="fa fa-plus"></i> Add Money</button>
+        </div>
+        <div id="wallet-msg" style="margin-top:8px"></div>
+      </div>
+      <div class="section-card">
+        <div class="s-title">Wallet Transactions</div>
+        <p style="color:var(--gray);font-size:0.88rem">Transaction history coming soon.</p>
+      </div>
+    </div>
+
+    <!-- SAVED TRAVELLERS -->
+    <div id="tab-travelers" style="display:none">
+      <div class="section-card">
+        <div class="s-title">Saved Travellers</div>
+        <div id="travelers-list">Loading...</div>
+        <button class="btn btn-primary" style="margin-top:1rem" onclick="document.getElementById('add-traveller-form').style.display='block'">
+          <i class="fa fa-plus"></i> Add Traveller
+        </button>
+        <div id="add-traveller-form" style="display:none;margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--border)">
+          <div class="grid-2">
+            <div class="form-group"><label>First Name</label><input class="form-control" id="t-fname"/></div>
+            <div class="form-group"><label>Last Name</label><input class="form-control" id="t-lname"/></div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group"><label>Date of Birth</label><input class="form-control" type="date" id="t-dob"/></div>
+            <div class="form-group">
+              <label>Gender</label>
+              <select class="form-control" id="t-gender">
+                <option value="M">Male</option>
+                <option value="F">Female</option>
+                <option value="O">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Passport Number (Optional)</label>
+            <input class="form-control" id="t-passport" placeholder="For international flights"/>
+          </div>
+          <button class="btn btn-primary" onclick="saveTraveller()">Save Traveller</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOTIFICATIONS -->
+    <div id="tab-notifications" style="display:none">
+      <div class="section-card">
+        <div class="s-title" style="display:flex;justify-content:space-between;align-items:center">
+          Notifications
+          <button class="btn btn-sm btn-outline" style="color:var(--secondary);border-color:var(--secondary)" onclick="markAllRead()">Mark all read</button>
+        </div>
+        <div id="notif-list">Loading...</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  if (!localStorage.getItem('mmt_token')) window.location.href = '/login/?next=/profile/';
+
+  const user = JSON.parse(localStorage.getItem('mmt_user') || '{}');
+  document.getElementById('first_name').value = user.first_name || '';
+  document.getElementById('last_name').value  = user.last_name  || '';
+  document.getElementById('email').value = user.email || '';
+  document.getElementById('phone').value = user.phone || '';
+  document.getElementById('avatar-text').textContent = (user.first_name?.[0] || user.username?.[0] || 'U').toUpperCase();
+
+  // Load full profile from API
+  api('/api/auth/profile/').then(u => {
+    document.getElementById('date_of_birth').value = u.date_of_birth || '';
+    document.getElementById('gender').value = u.gender || '';
+    document.getElementById('wallet-bal').textContent = '₹' + Number(u.mmt_wallet_balance).toLocaleString('en-IN');
+  }).catch(() => {});
+
+  function switchTab(name, el) {
+    document.querySelectorAll('.profile-nav-item').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+    ['overview','wallet','travelers','notifications'].forEach(t =>
+      document.getElementById('tab-' + t).style.display = t === name ? 'block' : 'none'
+    );
+    if (name === 'travelers') loadTravelers();
+    if (name === 'notifications') loadNotifications();
+  }
+
+  async function saveProfile() {
+    const msgEl = document.getElementById('profile-msg');
+    try {
+      const u = await api('/api/auth/profile/', 'PUT', {
+        first_name:    document.getElementById('first_name').value,
+        last_name:     document.getElementById('last_name').value,
+        email:         document.getElementById('email').value,
+        phone:         document.getElementById('phone').value,
+        date_of_birth: document.getElementById('date_of_birth').value || null,
+        gender:        document.getElementById('gender').value,
+      });
+      localStorage.setItem('mmt_user', JSON.stringify(u));
+      msgEl.innerHTML = '<div class="alert alert-success">Profile updated successfully.</div>';
+      setTimeout(() => msgEl.innerHTML = '', 3000);
+    } catch(e) {
+      msgEl.innerHTML = '<div class="alert alert-danger">Update failed.</div>';
+    }
+  }
+
+  async function addMoney() {
+    const amount = parseFloat(document.getElementById('add-amount').value);
+    if (!amount || amount <= 0) { showToast('Enter a valid amount.', 'error'); return; }
+    try {
+      const data = await api('/api/auth/wallet/', 'POST', { amount });
+      document.getElementById('wallet-bal').textContent = '₹' + Number(data.balance).toLocaleString('en-IN');
+      document.getElementById('wallet-msg').innerHTML = '<div class="alert alert-success">₹' + amount + ' added to wallet!</div>';
+      showToast('Money added to wallet!', 'success');
+    } catch(e) { showToast('Failed to add money.', 'error'); }
+  }
+
+  async function loadTravelers() {
+    const el = document.getElementById('travelers-list');
+    try {
+      const data = await api('/api/auth/travelers/');
+      const list = data.results || data;
+      if (!list.length) { el.innerHTML = '<p style="color:var(--gray)">No saved travellers.</p>'; return; }
+      el.innerHTML = list.map(t => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+          <div>
+            <div style="font-weight:600">${t.first_name} ${t.last_name}</div>
+            <div style="font-size:0.8rem;color:var(--gray)">${t.date_of_birth} · ${t.gender === 'M' ? 'Male' : t.gender === 'F' ? 'Female' : 'Other'}</div>
+          </div>
+          <button class="btn btn-sm" style="color:var(--primary);border:1px solid var(--primary)" onclick="deleteTraveller(${t.id})">Remove</button>
+        </div>`).join('');
+    } catch(e) { el.innerHTML = '<p style="color:var(--gray)">Could not load travellers.</p>'; }
+  }
+
+  async function saveTraveller() {
+    try {
+      await api('/api/auth/travelers/', 'POST', {
+        first_name: document.getElementById('t-fname').value,
+        last_name:  document.getElementById('t-lname').value,
+        date_of_birth: document.getElementById('t-dob').value,
+        gender:     document.getElementById('t-gender').value,
+        passport_number: document.getElementById('t-passport').value,
+      });
+      showToast('Traveller saved!', 'success');
+      document.getElementById('add-traveller-form').style.display = 'none';
+      loadTravelers();
+    } catch(e) { showToast('Failed to save traveller.', 'error'); }
+  }
+
+  async function deleteTraveller(id) {
+    if (!confirm('Remove this traveller?')) return;
+    try { await api('/api/auth/travelers/' + id + '/', 'DELETE'); loadTravelers(); }
+    catch(e) { showToast('Delete failed.', 'error'); }
+  }
+
+  async function loadNotifications() {
+    const el = document.getElementById('notif-list');
+    try {
+      const data = await api('/api/notifications/');
+      const list = data.results || data;
+      if (!list.length) { el.innerHTML = '<p style="color:var(--gray)">No notifications.</p>'; return; }
+      el.innerHTML = list.map(n => `
+        <div style="padding:12px 0;border-bottom:1px solid var(--border);display:flex;gap:12px;align-items:flex-start;${n.is_read ? 'opacity:0.65' : ''}">
+          <div style="width:8px;height:8px;border-radius:50%;background:${n.is_read ? 'var(--border)' : 'var(--secondary)'};margin-top:6px;flex-shrink:0"></div>
+          <div>
+            <div style="font-weight:${n.is_read ? '400' : '700'};font-size:0.9rem">${n.title}</div>
+            <div style="font-size:0.82rem;color:var(--gray)">${n.message}</div>
+            <div style="font-size:0.75rem;color:var(--gray);margin-top:4px">${new Date(n.created_at).toLocaleString('en-IN')}</div>
+          </div>
+        </div>`).join('');
+    } catch(e) { el.innerHTML = '<p style="color:var(--gray)">Could not load notifications.</p>'; }
+  }
+
+  async function markAllRead() {
+    try {
+      await api('/api/notifications/read/', 'POST');
+      loadNotifications();
+    } catch(e) {}
+  }
+</script>
+{% endblock %}

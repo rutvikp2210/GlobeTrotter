@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Holiday Packages — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .page-header { background:linear-gradient(135deg,#f093fb,#f5576c); padding:2.5rem 2rem; color:#fff; text-align:center; }
+  .page-header h1 { font-size:2rem; font-weight:800; }
+  .page-header p { opacity:0.9; margin-top:0.5rem; }
+  .search-bar { background:#fff; border-radius:50px; padding:6px 6px 6px 20px; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 20px rgba(0,0,0,0.2); margin-top:1.5rem; }
+  .search-bar input { border:none; outline:none; font-size:0.95rem; min-width:200px; background:transparent; }
+
+  .layout { display:flex; gap:1.25rem; padding:2rem; }
+  .sidebar { width:240px; flex-shrink:0; }
+  .packages { flex:1; }
+  .filter-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:1.25rem; margin-bottom:1rem; }
+  .filter-title { font-weight:700; font-size:0.88rem; margin-bottom:0.75rem; border-bottom:1px solid var(--border); padding-bottom:6px; }
+  .filter-opt { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.85rem; cursor:pointer; }
+
+  .category-tabs { display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1.5rem; }
+  .cat-tag { padding:6px 16px; border-radius:20px; border:1px solid var(--border); background:#fff; cursor:pointer; font-size:0.85rem; transition:all 0.2s; }
+  .cat-tag.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+
+  .pkg-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:1.25rem; }
+  .pkg-card { background:#fff; border-radius:12px; box-shadow:var(--shadow); overflow:hidden; transition:transform 0.2s; cursor:pointer; }
+  .pkg-card:hover { transform:translateY(-4px); box-shadow:0 8px 24px rgba(0,0,0,0.15); }
+  .pkg-thumb { height:180px; background:linear-gradient(135deg,#4facfe,#00f2fe); position:relative; display:flex; align-items:center; justify-content:center; }
+  .pkg-thumb i { font-size:3.5rem; color:rgba(255,255,255,0.5); }
+  .featured-tag { position:absolute; top:10px; left:10px; background:var(--primary); color:#fff; font-size:0.72rem; padding:3px 8px; border-radius:4px; font-weight:700; }
+  .pkg-body { padding:1rem; }
+  .pkg-dest { font-weight:700; font-size:1rem; margin-bottom:2px; }
+  .pkg-meta { font-size:0.78rem; color:var(--gray); margin-bottom:8px; display:flex; gap:10px; flex-wrap:wrap; }
+  .pkg-includes { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .inc-tag { padding:2px 6px; border-radius:4px; font-size:0.72rem; background:#e9fbe9; color:#155724; }
+  .pkg-price { display:flex; justify-content:space-between; align-items:center; }
+  .pkg-price .amount { font-size:1.1rem; font-weight:800; color:var(--dark); }
+  .pkg-price .orig { text-decoration:line-through; color:var(--gray); font-size:0.82rem; }
+
+  @media(max-width:900px) { .layout { flex-direction:column; } .sidebar { width:100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1><i class="fa fa-umbrella-beach"></i> Holiday Packages</h1>
+  <p>Curated trips to the most loved destinations in India & abroad</p>
+  <div class="search-bar">
+    <input type="text" id="dest-search" placeholder="Search destinations..." oninput="filterPackages()"/>
+    <button class="btn btn-primary"><i class="fa fa-search"></i></button>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="filter-card">
+      <div class="filter-title">Budget (per person)</div>
+      <input type="range" id="budget-filter" min="1000" max="100000" value="100000" oninput="updateBudget(this)" style="width:100%;accent-color:var(--primary)"/>
+      <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--gray)"><span>₹1,000</span><span id="budget-lbl">₹1,00,000</span></div>
+    </div>
+    <div class="filter-card">
+      <div class="filter-title">Duration</div>
+      <label class="filter-opt"><input type="checkbox" value="3" onchange="filterPackages()"> Under 3 days</label>
+      <label class="filter-opt"><input type="checkbox" value="5" onchange="filterPackages()"> 3-5 days</label>
+      <label class="filter-opt"><input type="checkbox" value="7" onchange="filterPackages()"> 6-7 days</label>
+      <label class="filter-opt"><input type="checkbox" value="99" onchange="filterPackages()"> 7+ days</label>
+    </div>
+    <div class="filter-card">
+      <div class="filter-title">Includes</div>
+      <label class="filter-opt"><input type="checkbox" id="inc-flight" onchange="filterPackages()"> Flight Included</label>
+      <label class="filter-opt"><input type="checkbox" id="inc-hotel" onchange="filterPackages()"> Hotel Included</label>
+    </div>
+    <div class="filter-card">
+      <div class="filter-title">Categories</div>
+      {% for cat in categories %}
+      <label class="filter-opt"><input type="checkbox" value="{{ cat.id }}" onchange="filterPackages()"> {{ cat.name }}</label>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <div class="packages">
+    <div class="category-tabs" id="cat-tabs">
+      <button class="cat-tag active" onclick="switchCat(null, this)">All</button>
+      {% for cat in categories %}
+      <button class="cat-tag" onclick="switchCat({{ cat.id }}, this)">{{ cat.name }}</button>
+      {% endfor %}
+    </div>
+    <div class="pkg-grid" id="packages-grid">
+      {% for pkg in packages %}
+      <div class="pkg-card"
+           data-cat="{{ pkg.category.id|default:'' }}"
+           data-price="{{ pkg.price_per_person }}"
+           data-days="{{ pkg.duration_days }}"
+           data-flight="{{ pkg.includes_flight|yesno:'1,0' }}"
+           data-title="{{ pkg.title|lower }} {{ pkg.destination|lower }} {{ pkg.category.name|lower }}"
+           onclick="window.location='/holidays/{{ pkg.id }}/'">
+        <div class="pkg-thumb">
+          {% if pkg.is_featured %}<span class="featured-tag">⭐ Featured</span>{% endif %}
+          {% if pkg.thumbnail %}
+          <img src="{{ pkg.thumbnail.url }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"/>
+          {% else %}
+          {% with dest=pkg.destination|lower %}
+          <img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" alt="{{ pkg.title }}"
+            src="{% if 'mathura' in dest %}https://images.unsplash.com/photo-1591793700494-2d9a8cf1aaee?w=500&q=80
+                 {% elif 'amritsar' in dest %}https://images.unsplash.com/photo-1588096344356-9b6c9ee84c50?w=500&q=80
+                 {% elif 'rishikesh' in dest %}https://images.unsplash.com/photo-1500534623283-312aade485b7?w=500&q=80
+                 {% elif 'varanasi' in dest %}https://images.unsplash.com/photo-1561361058-c24cecae35ca?w=500&q=80
+                 {% elif 'puri' in dest %}https://images.unsplash.com/photo-1545569341-9eb8b30979d9?w=500&q=80
+                 {% elif 'mussoorie' in dest or 'shimla' in dest or 'manali' in dest or 'himachal' in dest %}https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=500&q=80
+                 {% elif 'corbett' in dest %}https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?w=500&q=80
+                 {% elif 'goa' in dest %}https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=500&q=80
+                 {% elif 'kerala' in dest or 'munnar' in dest or 'alleppey' in dest %}https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=500&q=80
+                 {% elif 'kashmir' in dest or 'srinagar' in dest %}https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=500&q=80
+                 {% elif 'jaipur' in dest or 'rajasthan' in dest or 'udaipur' in dest or 'jodhpur' in dest %}https://images.unsplash.com/photo-1599661046289-e31897846e41?w=500&q=80
+                 {% elif 'andaman' in dest or 'maldives' in dest %}https://images.unsplash.com/photo-1573843981267-be1999ff37cd?w=500&q=80
+                 {% elif 'ooty' in dest or 'coorg' in dest %}https://images.unsplash.com/photo-1580289142146-a4a9d6536a1e?w=500&q=80
+                 {% elif 'thailand' in dest or 'bangkok' in dest or 'phuket' in dest %}https://images.unsplash.com/photo-1528181304800-259b08848526?w=500&q=80
+                 {% elif 'chopta' in dest or 'tungnath' in dest or 'trek' in dest %}https://images.unsplash.com/photo-1551632811-561732d1e306?w=500&q=80
+                 {% elif 'darjeeling' in dest %}https://images.unsplash.com/photo-1544634076-a90160ddf22e?w=500&q=80
+                 {% elif 'ranthambore' in dest or 'tiger' in dest or 'safari' in dest %}https://images.unsplash.com/photo-1549366021-9f761d450615?w=500&q=80
+                 {% elif 'tirupati' in dest or 'shirdi' in dest %}https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=500&q=80
+                 {% elif 'kedarnath' in dest or 'char dham' in dest or 'uttarakhand' in dest or 'gangotri' in dest or 'yamunotri' in dest or 'badrinath' in dest or 'leh' in dest or 'ladakh' in dest or 'spiti' in dest or 'auli' in dest %}https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=500&q=80
+                 {% elif 'kaziranga' in dest or 'sundarban' in dest %}https://images.unsplash.com/photo-1549366021-9f761d450615?w=500&q=80
+                 {% elif 'meghalaya' in dest %}https://images.unsplash.com/photo-1551632811-561732d1e306?w=500&q=80
+                 {% elif 'hampi' in dest or 'badami' in dest %}https://images.unsplash.com/photo-1599661046289-e31897846e41?w=500&q=80
+                 {% else %}https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=500&q=80
+                 {% endif %}"/>
+          {% endwith %}
+          {% endif %}
+        </div>
+        <div class="pkg-body">
+          <div class="pkg-dest">{{ pkg.title }}</div>
+          <div class="pkg-meta">
+            <span><i class="fa fa-map-marker-alt"></i> {{ pkg.destination }}</span>
+            <span><i class="fa fa-moon"></i> {{ pkg.duration_nights }}N/{{ pkg.duration_days }}D</span>
+            {% if pkg.avg_rating > 0 %}<span><i class="fa fa-star" style="color:#f5a623"></i> {{ pkg.avg_rating }}</span>{% endif %}
+          </div>
+          <div class="pkg-includes">
+            {% if pkg.includes_flight %}<span class="inc-tag">✈ Flight</span>{% endif %}
+            {% if pkg.includes_hotel %}<span class="inc-tag">🏨 Hotel</span>{% endif %}
+            {% if pkg.includes_meals %}<span class="inc-tag">🍽 Meals</span>{% endif %}
+            {% if pkg.includes_transfers %}<span class="inc-tag">🚌 Transfers</span>{% endif %}
+          </div>
+          <div class="pkg-price">
+            <div>
+              <div class="amount">₹{{ pkg.price_per_person }}<span style="font-weight:400;font-size:0.78rem;color:var(--gray)">/person</span></div>
+              {% if pkg.original_price %}<div class="orig">₹{{ pkg.original_price }}</div>{% endif %}
+            </div>
+            {% if pkg.discount_percent %}<span class="badge badge-danger">{{ pkg.discount_percent }}% OFF</span>{% endif %}
+          </div>
+        </div>
+      </div>
+      {% empty %}
+      <div style="grid-column:1/-1;text-align:center;padding:4rem;color:var(--gray)">
+        <i class="fa fa-suitcase" style="font-size:3rem;opacity:0.3"></i>
+        <p>No packages found.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let activeCat = null;
+
+  function switchCat(id, el) {
+    document.querySelectorAll('.cat-tag').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    activeCat = id;
+    filterPackages();
+  }
+
+  function updateBudget(el) {
+    const val = Number(el.value);
+    document.getElementById('budget-lbl').textContent = '₹' + val.toLocaleString('en-IN');
+    filterPackages();
+  }
+
+  function filterPackages() {
+    const q          = document.getElementById('dest-search').value.toLowerCase().trim();
+    const maxBudget  = parseInt(document.getElementById('budget-filter').value);
+    const incFlight  = document.getElementById('inc-flight').checked;
+    const incHotel   = document.getElementById('inc-hotel').checked;
+
+    // checked duration checkboxes
+    const durChecked = [...document.querySelectorAll('.filter-card input[type=checkbox][value]')]
+      .filter(cb => cb.value && !isNaN(cb.value) && cb.checked)
+      .map(cb => parseInt(cb.value));
+
+    // checked category checkboxes (sidebar)
+    const catChecked = [...document.querySelectorAll('.filter-card input[type=checkbox]')]
+      .filter(cb => cb.checked && !['inc-flight','inc-hotel'].includes(cb.id) && cb.closest('.filter-card').querySelector('.filter-title').textContent.trim() === 'Categories')
+      .map(cb => cb.value);
+
+    let visible = 0;
+    document.querySelectorAll('#packages-grid .pkg-card').forEach(card => {
+      const catId   = card.dataset.cat;
+      const price   = parseInt(card.dataset.price);
+      const days    = parseInt(card.dataset.days);
+      const flight  = card.dataset.flight === '1';
+      const title   = card.dataset.title;
+
+      // 1. Category tab filter
+      if (activeCat && catId != activeCat) { card.style.display = 'none'; return; }
+
+      // 2. Search text
+      if (q && !title.includes(q)) { card.style.display = 'none'; return; }
+
+      // 3. Budget
+      if (price > maxBudget) { card.style.display = 'none'; return; }
+
+      // 4. Flight checkbox
+      if (incFlight && !flight) { card.style.display = 'none'; return; }
+
+      // 5. Duration checkboxes
+      if (durChecked.length) {
+        const match = durChecked.some(v => {
+          if (v === 3)  return days <= 3;
+          if (v === 5)  return days >= 3 && days <= 5;
+          if (v === 7)  return days >= 6 && days <= 7;
+          if (v === 99) return days > 7;
+          return false;
+        });
+        if (!match) { card.style.display = 'none'; return; }
+      }
+
+      // 6. Sidebar category checkboxes
+      if (catChecked.length && !catChecked.includes(catId)) { card.style.display = 'none'; return; }
+
+      card.style.display = '';
+      visible++;
+    });
+
+    // show empty state
+    let empty = document.getElementById('no-results');
+    if (!empty) {
+      empty = document.createElement('div');
+      empty.id = 'no-results';
+      empty.style = 'grid-column:1/-1;text-align:center;padding:4rem;color:var(--gray)';
+      empty.innerHTML = '<i class="fa fa-suitcase" style="font-size:3rem;opacity:0.3"></i><p style="margin-top:1rem">No packages found for this filter.</p>';
+      document.getElementById('packages-grid').appendChild(empty);
+    }
+    empty.style.display = visible === 0 ? 'block' : 'none';
+  }
+</script>
+{% endblock %}

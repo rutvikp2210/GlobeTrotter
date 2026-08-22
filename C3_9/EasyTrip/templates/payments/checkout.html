@@ -1,0 +1,420 @@
+{% extends "base.html" %}
+{% block title %}Payment — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .checkout-wrap { max-width:900px; margin:0 auto; padding:2rem; display:flex; gap:2rem; }
+  .pay-main { flex:1; }
+  .pay-summary { width:320px; flex-shrink:0; }
+
+  .step-header { display:flex; align-items:center; gap:10px; font-weight:700; font-size:1rem; margin-bottom:1.25rem; padding-bottom:10px; border-bottom:1px solid var(--border); }
+  .step-num { width:28px; height:28px; background:var(--primary); color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.85rem; flex-shrink:0; }
+
+  .pay-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:1.5rem; margin-bottom:1.25rem; }
+
+  .pay-methods { display:flex; gap:0.75rem; flex-wrap:wrap; margin-bottom:1.25rem; }
+  .pay-method-btn {
+    padding:10px 18px; border:2px solid var(--border); border-radius:8px;
+    background:#fff; cursor:pointer; font-size:0.88rem; display:flex; align-items:center;
+    gap:8px; transition:all 0.2s;
+  }
+  .pay-method-btn.active { border-color:var(--secondary); background:#e3f4f9; color:var(--secondary); }
+  .pay-method-btn i { font-size:1.1rem; }
+
+  .upi-logos { display:flex; gap:10px; margin:0.75rem 0; }
+  .upi-logo { width:50px; height:32px; border:1px solid var(--border); border-radius:6px; padding:4px; display:flex; align-items:center; justify-content:center; font-size:0.7rem; font-weight:700; cursor:pointer; }
+
+  .summary-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:1.5rem; position:sticky; top:80px; }
+  .summary-title { font-weight:700; margin-bottom:1rem; padding-bottom:8px; border-bottom:1px solid var(--border); }
+  .summary-row { display:flex; justify-content:space-between; font-size:0.88rem; margin-bottom:8px; }
+  .summary-row.total { font-weight:800; font-size:1rem; border-top:1px solid var(--border); padding-top:8px; margin-top:8px; }
+  .promo-row { display:flex; gap:8px; margin-bottom:1rem; }
+  .promo-applied { color:#28a745; font-size:0.82rem; }
+  .secure-badge { display:flex; align-items:center; gap:6px; font-size:0.78rem; color:var(--gray); margin-top:1rem; justify-content:center; }
+
+  @media(max-width:768px) { .checkout-wrap { flex-direction:column; } .pay-summary { width:100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="background:var(--dark);padding:1rem 2rem;color:#fff;display:flex;align-items:center;gap:10px">
+  <a href="/bookings/" style="color:#aaa;text-decoration:none"><i class="fa fa-arrow-left"></i> My Trips</a>
+  <span style="color:#555">/</span>
+  <span style="font-weight:600">Secure Checkout</span>
+</div>
+
+<div class="checkout-wrap">
+  <div class="pay-main">
+    <!-- BOOKING SUMMARY -->
+    <div class="pay-card">
+      <div class="step-header"><div class="step-num">1</div> Booking Summary</div>
+      <div id="booking-detail-section">
+        <div style="text-align:center;padding:2rem;color:var(--gray)">Loading booking...</div>
+      </div>
+    </div>
+
+    <!-- TRAVELLER INFO -->
+    <div class="pay-card">
+      <div class="step-header"><div class="step-num">2</div> Traveller Details</div>
+      <div class="form-group">
+        <label>Full Name</label>
+        <input class="form-control" id="traveller-name" placeholder="As per Govt ID"/>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Email</label>
+          <input class="form-control" type="email" id="traveller-email" placeholder="For e-ticket"/>
+        </div>
+        <div class="form-group">
+          <label>Phone</label>
+          <input class="form-control" type="tel" id="traveller-phone" placeholder="10-digit mobile"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAYMENT METHOD -->
+    <div class="pay-card">
+      <div class="step-header"><div class="step-num">3</div> Payment Method</div>
+
+      <div class="pay-methods">
+        <button class="pay-method-btn active" onclick="selectMethod('CARD',this)"><i class="fa fa-credit-card"></i> Card</button>
+        <button class="pay-method-btn" onclick="selectMethod('UPI',this)"><i class="fa fa-mobile-alt"></i> UPI</button>
+        <button class="pay-method-btn" onclick="selectMethod('NET_BANKING',this)"><i class="fa fa-university"></i> Net Banking</button>
+        <button class="pay-method-btn" onclick="selectMethod('WALLET',this)"><i class="fa fa-wallet"></i> MMT Wallet</button>
+        <button class="pay-method-btn" onclick="selectMethod('EMI',this)"><i class="fa fa-calendar-alt"></i> EMI</button>
+      </div>
+
+      <!-- CARD FORM -->
+      <div id="method-CARD">
+        <div class="form-group">
+          <label>Card Number</label>
+          <input class="form-control" id="card-num" placeholder="XXXX XXXX XXXX XXXX" maxlength="19" oninput="formatCard(this)"/>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Expiry (MM/YY)</label>
+            <input class="form-control" id="card-exp" placeholder="MM/YY" maxlength="5" oninput="formatExpiry(this)"/>
+          </div>
+          <div class="form-group">
+            <label>CVV</label>
+            <input class="form-control" type="password" id="card-cvv" placeholder="•••" maxlength="4"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Name on Card</label>
+          <input class="form-control" id="card-name" placeholder="Full name"/>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer">
+          <input type="checkbox" checked> Save card for future bookings
+        </label>
+      </div>
+
+      <!-- UPI FORM -->
+      <div id="method-UPI" style="display:none">
+        <div class="upi-logos">
+          <div class="upi-logo">GPay</div>
+          <div class="upi-logo">PhonePe</div>
+          <div class="upi-logo">Paytm</div>
+          <div class="upi-logo">BHIM</div>
+        </div>
+        <div class="form-group">
+          <label>UPI ID</label>
+          <input class="form-control" id="upi-id" placeholder="username@upi"/>
+        </div>
+      </div>
+
+      <!-- NET BANKING -->
+      <div id="method-NET_BANKING" style="display:none">
+        <div class="form-group">
+          <label>Select Bank</label>
+          <select class="form-control" id="bank-select">
+            <option>HDFC Bank</option>
+            <option>ICICI Bank</option>
+            <option>SBI</option>
+            <option>Axis Bank</option>
+            <option>Kotak Mahindra</option>
+            <option>Yes Bank</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- WALLET -->
+      <div id="method-WALLET" style="display:none">
+        <div class="alert alert-info">
+          <i class="fa fa-wallet"></i> Your MMT Wallet Balance:
+          <strong id="wallet-balance">Loading...</strong>
+        </div>
+      </div>
+
+      <!-- EMI -->
+      <div id="method-EMI" style="display:none">
+        <p style="font-size:0.88rem;color:var(--gray);margin-bottom:1rem">EMI available on credit cards. Choose your tenure:</p>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+          <div class="pay-method-btn" onclick="selectEmi(this)">3 months<br><small style="color:var(--gray)">0% interest</small></div>
+          <div class="pay-method-btn" onclick="selectEmi(this)">6 months<br><small style="color:var(--gray)">1.5%/mo</small></div>
+          <div class="pay-method-btn" onclick="selectEmi(this)">12 months<br><small style="color:var(--gray)">2%/mo</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAYMENT SUMMARY -->
+  <div class="pay-summary">
+    <div class="summary-card">
+      <div class="summary-title"><i class="fa fa-receipt" style="color:var(--secondary)"></i> Price Summary</div>
+
+      <div class="promo-row">
+        <input class="form-control" id="promo-code" placeholder="Enter promo code" style="flex:1"/>
+        <button class="btn btn-outline" style="color:var(--primary);border-color:var(--primary)" onclick="applyPromo()">Apply</button>
+      </div>
+      <div id="promo-feedback"></div>
+
+      <div id="summary-rows">
+        <div class="summary-row"><span style="color:var(--gray)">Base Fare</span><span id="s-base">—</span></div>
+        <div class="summary-row"><span style="color:var(--gray)">Taxes & Fees</span><span id="s-tax">—</span></div>
+        <div class="summary-row" id="s-discount-row" style="display:none"><span style="color:#28a745">Discount</span><span id="s-discount" style="color:#28a745">—</span></div>
+        <div class="summary-row total"><span>Total Payable</span><span id="s-total">—</span></div>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%;padding:14px;margin-top:1rem;font-size:1rem" onclick="pay()" id="pay-btn">
+        <i class="fa fa-lock"></i> Pay Securely
+      </button>
+      <div class="secure-badge">
+        <i class="fa fa-shield-alt" style="color:#28a745"></i>
+        256-bit SSL secured payment
+      </div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;opacity:0.6">
+        <i class="fab fa-cc-visa" style="font-size:1.5rem"></i>
+        <i class="fab fa-cc-mastercard" style="font-size:1.5rem"></i>
+        <i class="fab fa-google-pay" style="font-size:1.5rem"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SIMULATED PAYMENT PROCESSING OVERLAY -->
+<div id="payment-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:14px;padding:2.5rem 2rem;width:320px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,0.25)">
+    <div id="overlay-spinner" style="width:54px;height:54px;border:5px solid #eee;border-top-color:var(--secondary,#0a8fb0);border-radius:50%;margin:0 auto 1.25rem;animation:mmt-spin 0.8s linear infinite"></div>
+    <div id="overlay-icon" style="display:none;font-size:3rem;color:#28a745;margin-bottom:0.75rem"><i class="fa fa-check-circle"></i></div>
+    <div id="overlay-title" style="font-weight:700;font-size:1.05rem;margin-bottom:6px">Processing your payment…</div>
+    <div id="overlay-sub" style="font-size:0.85rem;color:var(--gray)">Please don't close this window</div>
+  </div>
+</div>
+<style>
+@keyframes mmt-spin { to { transform: rotate(360deg); } }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  if (!localStorage.getItem('mmt_token')) window.location.href = '/login/';
+
+  const BOOKING_ID = '{{ booking_id }}';
+  let bookingData = null, selectedMethod = 'CARD', discountAmt = 0;
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    await loadBooking();
+    await loadWalletBalance();
+  });
+
+  async function loadBooking() {
+    try {
+      bookingData = await api('/api/bookings/' + BOOKING_ID + '/');
+      renderBookingSummary();
+      updateSummary();
+      // Pre-fill user info
+      const user = JSON.parse(localStorage.getItem('mmt_user') || '{}');
+      document.getElementById('traveller-name').value = (user.first_name || '') + ' ' + (user.last_name || '');
+      document.getElementById('traveller-email').value = user.email || '';
+      document.getElementById('traveller-phone').value = user.phone || '';
+    } catch(e) {
+      document.getElementById('booking-detail-section').innerHTML = '<div class="alert alert-danger">Could not load booking.</div>';
+    }
+  }
+
+  function renderBookingSummary() {
+    const b = bookingData;
+    const ICONS = { FLIGHT:'fa-plane', HOTEL:'fa-hotel', TRAIN:'fa-train', BUS:'fa-bus', HOLIDAY:'fa-umbrella-beach' };
+    let detail = '';
+    if (b.flight_booking) detail = `<strong>${b.flight_booking.cabin_class}</strong> · ${b.flight_booking.passengers?.length || 1} passenger(s)`;
+    else if (b.hotel_booking) detail = `${b.hotel_booking.rooms} room(s) · ${b.hotel_booking.nights} night(s) · Check-in: ${b.hotel_booking.check_in}`;
+    else if (b.train_booking) detail = `Journey: ${b.train_booking.journey_date} · ${b.train_booking.passengers?.length || 1} passenger(s)`;
+    else if (b.bus_booking) detail = `Journey: ${b.bus_booking.journey_date} · ${b.bus_booking.seat_numbers?.join(', ')}`;
+    else if (b.holiday_booking) detail = `${b.holiday_booking.num_adults} adults · ${b.holiday_booking.num_children} children`;
+
+    document.getElementById('booking-detail-section').innerHTML = `
+      <div style="display:flex;align-items:center;gap:1rem">
+        <div style="width:48px;height:48px;background:var(--light);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:var(--secondary)">
+          <i class="fa ${ICONS[b.booking_type] || 'fa-ticket-alt'}"></i>
+        </div>
+        <div>
+          <div style="font-weight:700">${b.booking_type.charAt(0)+b.booking_type.slice(1).toLowerCase()} Booking</div>
+          <div style="font-size:0.82rem;color:var(--gray)">${detail}</div>
+          <div style="font-size:0.78rem;color:var(--gray);margin-top:2px">Booking ID: ${b.booking_id}</div>
+        </div>
+      </div>`;
+  }
+
+  function updateSummary() {
+    if (!bookingData) return;
+    const b = bookingData;
+    document.getElementById('s-base').textContent = '₹' + Number(b.total_amount).toLocaleString('en-IN');
+    document.getElementById('s-tax').textContent  = '₹' + Number(b.tax_amount).toLocaleString('en-IN');
+    const final = Number(b.final_amount) - discountAmt;
+    document.getElementById('s-total').textContent = '₹' + Math.round(final).toLocaleString('en-IN');
+    if (discountAmt > 0) {
+      document.getElementById('s-discount-row').style.display = 'flex';
+      document.getElementById('s-discount').textContent = '-₹' + discountAmt.toLocaleString('en-IN');
+    }
+  }
+
+  async function loadWalletBalance() {
+    try {
+      const data = await api('/api/auth/wallet/');
+      document.getElementById('wallet-balance').textContent = '₹' + Number(data.balance).toLocaleString('en-IN');
+    } catch(e) {}
+  }
+
+  function selectMethod(method, el) {
+    selectedMethod = method;
+    document.querySelectorAll('.pay-method-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    ['CARD','UPI','NET_BANKING','WALLET','EMI'].forEach(m => {
+      const el = document.getElementById('method-' + m);
+      if (el) el.style.display = m === method ? 'block' : 'none';
+    });
+  }
+
+  function selectEmi(el) {
+    document.querySelectorAll('#method-EMI .pay-method-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  function formatCard(input) {
+    let v = input.value.replace(/\D/g,'').substring(0,16);
+    input.value = v.match(/.{1,4}/g)?.join(' ') || v;
+  }
+
+  function formatExpiry(input) {
+    let v = input.value.replace(/\D/g,'').substring(0,4);
+    if (v.length > 2) v = v.substring(0,2) + '/' + v.substring(2);
+    input.value = v;
+  }
+
+  async function applyPromo() {
+    const code = document.getElementById('promo-code').value.trim();
+    const msgEl = document.getElementById('promo-feedback');
+    if (!code) return;
+    try {
+      const data = await api('/api/bookings/promo/validate/', 'POST', {
+        code, amount: bookingData.total_amount, booking_type: bookingData.booking_type
+      });
+      discountAmt = data.discount;
+      msgEl.innerHTML = `<div class="promo-applied"><i class="fa fa-check-circle"></i> ${data.message}</div>`;
+      updateSummary();
+    } catch(e) {
+      msgEl.innerHTML = `<div style="color:var(--primary);font-size:0.82rem"><i class="fa fa-times-circle"></i> ${e.message || 'Invalid code.'}</div>`;
+    }
+  }
+
+  function showOverlay(title, sub) {
+    document.getElementById('overlay-spinner').style.display = 'block';
+    document.getElementById('overlay-icon').style.display = 'none';
+    document.getElementById('overlay-title').textContent = title;
+    document.getElementById('overlay-sub').textContent = sub || "Please don't close this window";
+    document.getElementById('payment-overlay').style.display = 'flex';
+  }
+
+  function showOverlaySuccess(title, sub) {
+    document.getElementById('overlay-spinner').style.display = 'none';
+    document.getElementById('overlay-icon').style.display = 'block';
+    document.getElementById('overlay-title').textContent = title;
+    document.getElementById('overlay-sub').textContent = sub || '';
+  }
+
+  function hideOverlay() {
+    document.getElementById('payment-overlay').style.display = 'none';
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function pay() {
+    const btn = document.getElementById('pay-btn');
+
+    // Build the payload for the selected method, with light client-side
+    // checks so obviously-empty forms don't even hit the server.
+    const payload = { booking_id: BOOKING_ID, payment_method: selectedMethod };
+
+    if (selectedMethod === 'CARD') {
+      payload.card_number = document.getElementById('card-num').value;
+      payload.card_expiry = document.getElementById('card-exp').value;
+      payload.card_cvv    = document.getElementById('card-cvv').value;
+      payload.card_name   = document.getElementById('card-name').value;
+      if (!payload.card_number || !payload.card_expiry || !payload.card_cvv || !payload.card_name) {
+        showToast('Please fill in all card details.', 'error');
+        return;
+      }
+    } else if (selectedMethod === 'UPI') {
+      payload.upi_id = document.getElementById('upi-id').value;
+      if (!payload.upi_id) {
+        showToast('Please enter your UPI ID.', 'error');
+        return;
+      }
+    } else if (selectedMethod === 'NET_BANKING') {
+      payload.bank = document.getElementById('bank-select').value;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Processing...';
+
+    // Step 1: simulate talking to the bank / UPI app / netbanking page.
+    const stepText = {
+      CARD: 'Contacting your bank…',
+      UPI: 'Waiting for UPI approval…',
+      NET_BANKING: 'Redirecting to your bank…',
+      EMI: 'Setting up your EMI plan…',
+      WALLET: 'Deducting from MMT Wallet…',
+    };
+    showOverlay('Processing your payment…', stepText[selectedMethod] || '');
+    await sleep(1600);
+
+    try {
+      const data = await api('/api/payments/initiate/', 'POST', payload);
+
+      if (data.status === 'success') {
+        showOverlaySuccess('Payment Successful!', 'Confirming your booking…');
+        await sleep(900);
+        hideOverlay();
+        showToast('Payment successful! Booking confirmed.', 'success');
+        setTimeout(() => window.location.href = '/bookings/', 900);
+        return;
+      }
+
+      // Shouldn't normally happen, but just in case.
+      hideOverlay();
+      showToast('Payment could not be completed. Try again.', 'error');
+    } catch (e) {
+      hideOverlay();
+      showToast(extractErrorMessage(e), 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa fa-lock"></i> Pay Securely';
+    }
+  }
+
+  function extractErrorMessage(e) {
+    if (!e) return 'Payment failed. Please check your details and try again.';
+    if (typeof e === 'string') return e;
+    if (e.error) return e.error;
+    // DRF validation errors look like { field: ["message"], ... }
+    const firstKey = Object.keys(e)[0];
+    if (firstKey) {
+      const val = e[firstKey];
+      const msg = Array.isArray(val) ? val[0] : val;
+      if (typeof msg === 'string') return msg;
+    }
+    return 'Payment failed. Please check your details and try again.';
+  }
+</script>
+{% endblock %}

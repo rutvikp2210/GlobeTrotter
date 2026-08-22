@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}{{ hotel.name }} — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .hotel-hero { height:320px; background:linear-gradient(135deg,#667eea,#764ba2); display:flex; align-items:center; justify-content:center; position:relative; }
+  .hotel-hero-overlay { position:absolute; inset:0; background:rgba(0,0,0,0.35); display:flex; flex-direction:column; justify-content:flex-end; padding:2rem; color:#fff; }
+  .hotel-hero-overlay h1 { font-size:1.8rem; font-weight:800; }
+  .hotel-hero-overlay .stars { font-size:1.1rem; }
+  .hotel-body { max-width:1100px; margin:0 auto; padding:2rem; display:flex; gap:2rem; }
+  .hotel-main { flex:1; }
+  .hotel-sidebar { width:320px; flex-shrink:0; }
+  .section-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:1.5rem; margin-bottom:1.25rem; }
+  .s-title { font-size:1rem; font-weight:700; margin-bottom:1rem; padding-bottom:8px; border-bottom:1px solid var(--border); color:var(--dark); }
+  .amenity-chip { display:inline-flex; align-items:center; gap:6px; background:#f0f2f5; padding:5px 10px; border-radius:20px; font-size:0.82rem; margin:3px; }
+  .room-card { border:1px solid var(--border); border-radius:var(--radius); padding:1rem; margin-bottom:1rem; }
+  .room-card:hover { border-color:var(--secondary); }
+  .room-name { font-weight:700; margin-bottom:4px; }
+  .room-meta { font-size:0.82rem; color:var(--gray); margin-bottom:8px; }
+  .room-price { font-size:1.2rem; font-weight:800; color:var(--dark); }
+  .review-card { padding:1rem; border-bottom:1px solid var(--border); }
+  .review-card:last-child { border-bottom:none; }
+  .review-header { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .review-avatar { width:36px; height:36px; border-radius:50%; background:var(--secondary); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.9rem; }
+  .book-sticky { position:sticky; top:80px; }
+  .book-card { background:#fff; border-radius:var(--radius); box-shadow:0 8px 24px rgba(0,0,0,0.12); padding:1.5rem; }
+  .book-price { font-size:1.6rem; font-weight:800; color:var(--dark); }
+  .date-picker { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:1rem 0; }
+  @media(max-width:900px) { .hotel-body { flex-direction:column; } .hotel-sidebar { width:100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="hotel-hero">
+  {% if hotel.thumbnail %}
+  <img src="{{ hotel.thumbnail.url }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"/>
+  {% else %}
+  <i class="fa fa-hotel" style="font-size:6rem;color:rgba(255,255,255,0.2)"></i>
+  {% endif %}
+  <div class="hotel-hero-overlay">
+    <h1>{{ hotel.name }}</h1>
+    <div class="stars">{{ hotel.star_rating }}★ {{ hotel.property_type }}</div>
+    <div style="font-size:0.9rem;opacity:0.85;margin-top:4px"><i class="fa fa-map-marker-alt"></i> {{ hotel.address }}</div>
+  </div>
+</div>
+
+<div class="hotel-body">
+  <div class="hotel-main">
+
+    <!-- OVERVIEW -->
+    <div class="section-card">
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start">
+        <div style="flex:1">
+          <div class="s-title">Overview</div>
+          <p style="font-size:0.92rem;line-height:1.6;color:#555">{{ hotel.description }}</p>
+          <div style="margin-top:1rem;font-size:0.85rem;color:var(--gray)">
+            <span><i class="fa fa-clock"></i> Check-in: <strong>{{ hotel.check_in_time }}</strong></span>
+            &nbsp;&nbsp;
+            <span><i class="fa fa-clock"></i> Check-out: <strong>{{ hotel.check_out_time }}</strong></span>
+          </div>
+        </div>
+        <div style="background:var(--secondary);color:#fff;padding:1rem 1.25rem;border-radius:12px;text-align:center;min-width:90px">
+          <div style="font-size:2rem;font-weight:800">{{ hotel.avg_rating }}</div>
+          <div style="font-size:0.75rem">{{ hotel.total_reviews }} reviews</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AMENITIES -->
+    <div class="section-card">
+      <div class="s-title">Amenities</div>
+      {% for a in hotel.amenities.all %}
+      <span class="amenity-chip"><i class="fa fa-check-circle" style="color:var(--secondary)"></i> {{ a.name }}</span>
+      {% empty %}
+      <p style="color:var(--gray);font-size:0.88rem">No amenities listed.</p>
+      {% endfor %}
+    </div>
+
+    <!-- ROOMS -->
+    <div class="section-card">
+      <div class="s-title">Available Rooms</div>
+      {% for room in hotel.room_types.all %}
+      {% if room.is_active %}
+      <div class="room-card" onclick="selectRoom({{ room.id }}, '{{ room.name }}', {{ room.price_per_night }}, {{ room.max_occupancy }})">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <div class="room-name">{{ room.name }}</div>
+            <div class="room-meta">
+              <i class="fa fa-bed"></i> {{ room.bed_type }} &bull;
+              <i class="fa fa-user"></i> Max {{ room.max_occupancy }} guests
+              {% if room.includes_breakfast %}&bull; <span style="color:#28a745"><i class="fa fa-utensils"></i> Breakfast Included</span>{% endif %}
+              {% if room.is_refundable %}&bull; <span style="color:#28a745"><i class="fa fa-undo"></i> Free Cancellation</span>{% endif %}
+            </div>
+            {% if room.description %}<p style="font-size:0.82rem;color:var(--gray)">{{ room.description|truncatechars:120 }}</p>{% endif %}
+          </div>
+          <div style="text-align:right">
+            <div class="room-price">₹{{ room.price_per_night }}<span style="font-size:0.75rem;font-weight:400;color:var(--gray)">/night</span></div>
+            <div style="font-size:0.78rem;color:var(--gray)">{{ room.available_rooms }} rooms left</div>
+            <button class="btn btn-primary btn-sm" style="margin-top:8px">Select</button>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+      {% empty %}
+      <p style="color:var(--gray)">No rooms available.</p>
+      {% endfor %}
+    </div>
+
+    <!-- REVIEWS -->
+    <div class="section-card">
+      <div class="s-title">Guest Reviews</div>
+      <div id="reviews-section">
+        <div style="text-align:center;padding:2rem;color:var(--gray)">Loading reviews...</div>
+      </div>
+    </div>
+
+    <!-- WRITE REVIEW -->
+    {% if user.is_authenticated %}
+    <div class="section-card">
+      <div class="s-title">Write a Review</div>
+      <div class="form-group">
+        <label>Rating</label>
+        <div id="star-picker" style="font-size:1.5rem;cursor:pointer;color:#ddd">
+          {% for i in "12345" %}<span onclick="setRating({{ i }})" data-val="{{ i }}">★</span>{% endfor %}
+        </div>
+      </div>
+      <div class="form-group"><label>Title</label><input class="form-control" id="rev-title" placeholder="Summarize your stay"/></div>
+      <div class="form-group"><label>Review</label><textarea class="form-control" id="rev-body" rows="4" placeholder="Tell us about your experience"></textarea></div>
+      <button class="btn btn-primary" onclick="submitReview()">Submit Review</button>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- BOOKING SIDEBAR -->
+  <div class="hotel-sidebar">
+    <div class="book-sticky">
+      <div class="book-card">
+        <div id="selected-room-name" style="font-weight:700;margin-bottom:4px">Select a room above</div>
+        <div class="book-price" id="selected-price" style="margin-bottom:1rem">—</div>
+        <div class="date-picker">
+          <div class="form-group" style="margin:0">
+            <label style="font-size:0.75rem;font-weight:700;color:var(--gray);text-transform:uppercase">Check-in</label>
+            <input class="form-control" type="date" id="book-ci" value="{{ request.GET.checkin }}"/>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label style="font-size:0.75rem;font-weight:700;color:var(--gray);text-transform:uppercase">Check-out</label>
+            <input class="form-control" type="date" id="book-co" value="{{ request.GET.checkout }}"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Rooms</label>
+          <select class="form-control" id="book-rooms">
+            <option>1</option><option>2</option><option>3</option><option>4</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Guests</label>
+          <input class="form-control" type="number" id="book-guests" value="2" min="1"/>
+        </div>
+        <div id="price-summary" style="background:var(--light);padding:1rem;border-radius:8px;font-size:0.88rem;margin-bottom:1rem;display:none">
+          <div style="display:flex;justify-content:space-between"><span>Room charges</span><span id="ps-base"></span></div>
+          <div style="display:flex;justify-content:space-between"><span>Taxes (12%)</span><span id="ps-tax"></span></div>
+          <div style="display:flex;justify-content:space-between;font-weight:700;margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><span>Total</span><span id="ps-total"></span></div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;padding:12px" onclick="bookHotel()" id="book-btn">Book Now</button>
+        <p style="font-size:0.75rem;color:var(--gray);text-align:center;margin-top:8px"><i class="fa fa-shield-alt" style="color:var(--secondary)"></i> Secure & encrypted booking</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Room selection data -->
+<script>
+  const HOTEL_ID = {{ hotel.id }};
+  let selectedRoom = null;
+
+  function selectRoom(id, name, price, maxOcc) {
+    selectedRoom = { id, name, price, maxOcc };
+    document.getElementById('selected-room-name').textContent = name;
+    document.getElementById('selected-price').textContent = '₹' + price.toLocaleString('en-IN') + '/night';
+    calcSummary();
+  }
+
+  function calcSummary() {
+    if (!selectedRoom) return;
+    const ci = document.getElementById('book-ci').value;
+    const co = document.getElementById('book-co').value;
+    const rooms = parseInt(document.getElementById('book-rooms').value);
+    if (!ci || !co) return;
+    const nights = Math.max(1, (new Date(co) - new Date(ci)) / 86400000);
+    const base = selectedRoom.price * nights * rooms;
+    const tax = base * 0.12;
+    const total = base + tax;
+    document.getElementById('ps-base').textContent = '₹' + base.toLocaleString('en-IN');
+    document.getElementById('ps-tax').textContent  = '₹' + Math.round(tax).toLocaleString('en-IN');
+    document.getElementById('ps-total').textContent = '₹' + Math.round(total).toLocaleString('en-IN');
+    document.getElementById('price-summary').style.display = 'block';
+  }
+
+  document.getElementById('book-ci').addEventListener('change', calcSummary);
+  document.getElementById('book-co').addEventListener('change', calcSummary);
+  document.getElementById('book-rooms').addEventListener('change', calcSummary);
+
+  async function bookHotel() {
+    if (!localStorage.getItem('mmt_token')) { window.location = '/login/?next=' + window.location.pathname; return; }
+    if (!selectedRoom) { showToast('Please select a room first.', 'error'); return; }
+    const ci = document.getElementById('book-ci').value;
+    const co = document.getElementById('book-co').value;
+    if (!ci || !co) { showToast('Please select check-in and check-out dates.', 'error'); return; }
+    const btn = document.getElementById('book-btn');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+    try {
+      const booking = await api('/api/bookings/hotel/create/', 'POST', {
+        hotel_id: HOTEL_ID,
+        room_type_id: selectedRoom.id,
+        check_in: ci,
+        check_out: co,
+        guests: parseInt(document.getElementById('book-guests').value),
+        rooms:  parseInt(document.getElementById('book-rooms').value),
+      });
+      window.location = `/payment/${booking.booking_id}/`;
+    } catch(e) {
+      showToast(e.error || 'Booking failed.', 'error');
+      btn.disabled = false; btn.textContent = 'Book Now';
+    }
+  }
+
+  // Load reviews
+  async function loadReviews() {
+    const sec = document.getElementById('reviews-section');
+    try {
+      const data = await api('/api/reviews/?item_type=HOTEL&item_id=' + HOTEL_ID);
+      const list = data.results || data;
+      if (!list.length) { sec.innerHTML = '<p style="color:var(--gray)">No reviews yet. Be the first to review!</p>'; return; }
+      sec.innerHTML = list.slice(0,5).map(r => `
+        <div class="review-card">
+          <div class="review-header">
+            <div class="review-avatar">${r.username?.[0]?.toUpperCase() || 'U'}</div>
+            <div>
+              <div style="font-weight:600;font-size:0.9rem">${r.username}</div>
+              <div style="color:#f5a623;font-size:0.85rem">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</div>
+            </div>
+            ${r.is_verified ? '<span class="badge badge-success" style="margin-left:auto">Verified Stay</span>' : ''}
+          </div>
+          <div style="font-weight:600;font-size:0.88rem">${r.title}</div>
+          <p style="font-size:0.85rem;color:#555;margin-top:4px">${r.content}</p>
+        </div>`).join('');
+    } catch(e) { sec.innerHTML = '<p style="color:var(--gray)">Could not load reviews.</p>'; }
+  }
+  loadReviews();
+
+  // Star picker
+  let selectedRating = 0;
+  function setRating(val) {
+    selectedRating = val;
+    document.querySelectorAll('#star-picker span').forEach(s => {
+      s.style.color = parseInt(s.dataset.val) <= val ? '#f5a623' : '#ddd';
+    });
+  }
+
+  async function submitReview() {
+    if (!selectedRating) { showToast('Please select a rating.', 'error'); return; }
+    try {
+      await api('/api/reviews/create/', 'POST', {
+        item_type: 'HOTEL', item_id: HOTEL_ID,
+        rating: selectedRating,
+        title: document.getElementById('rev-title').value,
+        content: document.getElementById('rev-body').value,
+      });
+      showToast('Review submitted!', 'success');
+      loadReviews();
+    } catch(e) { showToast('Could not submit review.', 'error'); }
+  }
+</script>
+{% endblock %}

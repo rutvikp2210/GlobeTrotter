@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Train Search — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .search-header { background:var(--dark); padding:1.25rem 2rem; display:flex; gap:1rem; flex-wrap:wrap; align-items:center; }
+  .mini-input { background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.2); color:#fff; padding:7px 12px; border-radius:6px; font-size:0.9rem; outline:none; }
+  .mini-input::placeholder { color:#aaa; }
+  .results-wrap { max-width:960px; margin:0 auto; padding:1.5rem 2rem; }
+  .train-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:0.75rem; overflow:hidden; }
+  .train-card-header { padding:0.75rem 1.25rem; background:#f8f9fa; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+  .train-name { font-weight:700; font-size:0.95rem; }
+  .train-num { font-size:0.8rem; color:var(--gray); }
+  .train-card-body { padding:1.25rem; display:flex; align-items:center; gap:1.5rem; }
+  .station-block { text-align:center; }
+  .station-time { font-size:1.3rem; font-weight:800; }
+  .station-code { font-size:0.78rem; color:var(--gray); }
+  .train-mid { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .dur-line { width:100%; height:2px; background:var(--border); position:relative; }
+  .dur-line::after { content:'🚂'; position:absolute; top:-11px; left:50%; transform:translateX(-50%); }
+  .classes-row { display:flex; gap:0.5rem; flex-wrap:wrap; padding:0 1.25rem 1.25rem; }
+  .class-btn { padding:6px 14px; border:1px solid var(--border); border-radius:6px; cursor:pointer; font-size:0.82rem; transition:all 0.2s; background:#fff; }
+  .class-btn:hover { border-color:var(--secondary); }
+  .class-btn .cl-code { font-weight:700; display:block; }
+  .class-btn .cl-avail { font-size:0.72rem; color:var(--gray); }
+  .class-btn .cl-price { color:var(--primary); font-weight:700; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="search-header">
+  <input class="mini-input" type="text" id="ms-origin" placeholder="From (code/city)" value="{{ request.GET.origin }}"/>
+  <span style="color:#aaa">→</span>
+  <input class="mini-input" type="text" id="ms-dest" placeholder="To (code/city)" value="{{ request.GET.destination }}"/>
+  <input class="mini-input" type="date" id="ms-date" value="{{ request.GET.date }}"/>
+  <button class="btn btn-primary btn-sm" onclick="reSearch()"><i class="fa fa-search"></i> Search</button>
+</div>
+
+<div class="results-wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+    <div style="font-size:0.9rem;color:var(--gray)" id="result-count"></div>
+    <select class="form-control" style="width:auto;padding:6px 12px" onchange="filterType(this.value)">
+      <option value="">All Train Types</option>
+      <option value="RAJDHANI">Rajdhani</option>
+      <option value="SHATABDI">Shatabdi</option>
+      <option value="VANDE_BHARAT">Vande Bharat</option>
+      <option value="EXPRESS">Express</option>
+      <option value="SUPERFAST">Superfast</option>
+    </select>
+  </div>
+  <div id="trains-list">
+    <div style="text-align:center;padding:3rem;color:var(--gray)">
+      <div class="spinner" style="width:36px;height:36px;border-color:rgba(0,0,0,0.1);border-top-color:var(--primary);margin:auto"></div>
+      <p style="margin-top:1rem">Searching trains...</p>
+    </div>
+  </div>
+</div>
+
+<!-- BOOKING MODAL -->
+<div class="modal-overlay" id="train-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="document.getElementById('train-modal').classList.remove('open')">×</button>
+    <div class="modal-title" id="modal-train-title">Book Train</div>
+    <div id="modal-train-body"></div>
+    <div style="margin-top:1.25rem">
+      <button class="btn btn-primary" style="width:100%;padding:12px" onclick="bookTrain()">Proceed to Payment</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let allTrains = [], selectedTrain = null, selectedClass = null;
+  const params = new URLSearchParams(window.location.search);
+
+  document.addEventListener('DOMContentLoaded', loadTrains);
+
+  async function loadTrains() {
+    try {
+      const data = await api('/api/trains/search/?' + params.toString());
+      allTrains = data.results || data;
+      renderTrains(allTrains);
+    } catch(e) {
+      document.getElementById('trains-list').innerHTML = `<div style="text-align:center;padding:3rem;color:var(--gray)"><i class="fa fa-train" style="font-size:3rem;opacity:0.3"></i><p>No trains found.</p></div>`;
+    }
+  }
+
+  function renderTrains(trains) {
+    const list = document.getElementById('trains-list');
+    document.getElementById('result-count').textContent = `${trains.length} trains found`;
+    if (!trains.length) {
+      list.innerHTML = `<div style="text-align:center;padding:3rem;color:var(--gray)"><i class="fa fa-train" style="font-size:3rem;opacity:0.3"></i><p>No trains available for this route.</p></div>`;
+      return;
+    }
+    list.innerHTML = trains.map(t => `
+      <div class="train-card">
+        <div class="train-card-header">
+          <div><div class="train-name">${t.name}</div><div class="train-num">#${t.train_number} · ${t.train_type}</div></div>
+          <span class="badge badge-info">${t.runs_on.length === 7 ? 'Daily' : 'Selected Days'}</span>
+        </div>
+        <div class="train-card-body">
+          <div class="station-block">
+            <div class="station-time">${t.departure_time}</div>
+            <div class="station-code">${t.origin_code}</div>
+            <div style="font-size:0.75rem;color:var(--gray)">${t.origin_name}</div>
+          </div>
+          <div class="train-mid">
+            <div class="dur-line"></div>
+          </div>
+          <div class="station-block">
+            <div class="station-time">${t.arrival_time}</div>
+            <div class="station-code">${t.destination_code}</div>
+            <div style="font-size:0.75rem;color:var(--gray)">${t.destination_name}</div>
+          </div>
+        </div>
+        <div class="classes-row">
+          ${(t.classes || []).map(c => `
+            <div class="class-btn" onclick="openTrainModal(${JSON.stringify(t).replace(/"/g,"&quot;")}, ${JSON.stringify(c).replace(/"/g,"&quot;")})">
+              <span class="cl-code">${c.class_code}</span>
+              <span class="cl-avail">${c.available_seats} seats</span>
+              <span class="cl-price">₹${c.price}</span>
+            </div>`).join('')}
+        </div>
+      </div>`).join('');
+  }
+
+  function filterType(type) {
+    if (!type) { renderTrains(allTrains); return; }
+    renderTrains(allTrains.filter(t => t.train_type === type));
+  }
+
+  function openTrainModal(train, cls) {
+    if (!localStorage.getItem('mmt_token')) { window.location = '/login/?next=/trains/'; return; }
+    selectedTrain = train; selectedClass = cls;
+    document.getElementById('modal-train-title').textContent = `${train.name} — ${cls.class_code}`;
+    document.getElementById('modal-train-body').innerHTML = `
+      <div style="background:var(--light);padding:1rem;border-radius:8px;margin-bottom:1rem">
+        <div style="display:flex;justify-content:space-between"><span>${train.origin_name}</span><span>${train.destination_name}</span></div>
+        <div style="font-size:0.82rem;color:var(--gray)">${train.departure_time} → ${train.arrival_time}</div>
+      </div>
+      <div class="form-group"><label>Journey Date</label><input class="form-control" type="date" id="train-date" min="${new Date().toISOString().split('T')[0]}"/></div>
+      <div class="form-group"><label>Passengers</label><input class="form-control" type="number" id="train-pax" value="1" min="1" max="6"/></div>
+      <div style="display:flex;justify-content:space-between;margin-top:1rem;font-size:0.9rem">
+        <span>Price per passenger</span><strong>₹${cls.price}</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-weight:700;font-size:1rem;margin-top:6px">
+        <span>Available Seats</span><span style="color:${cls.available_seats > 10 ? '#28a745' : 'var(--primary)'}">${cls.available_seats}</span>
+      </div>`;
+    document.getElementById('train-modal').classList.add('open');
+  }
+
+  async function bookTrain() {
+    const date = document.getElementById('train-date').value;
+    const pax  = parseInt(document.getElementById('train-pax').value);
+    if (!date) { showToast('Select journey date.', 'error'); return; }
+    try {
+      const booking = await api('/api/bookings/train/create/', 'POST', {
+        train_id: selectedTrain.id,
+        train_class_id: selectedClass.id,
+        journey_date: date,
+        passengers: Array.from({length:pax}, (_,i) => ({ name:`Passenger ${i+1}` })),
+      });
+      window.location = `/payment/${booking.booking_id}/`;
+    } catch(e) { showToast(e.error || 'Booking failed.', 'error'); }
+  }
+
+  function reSearch() {
+    const o  = document.getElementById('ms-origin').value.trim();
+    const d  = document.getElementById('ms-dest').value.trim();
+    const dt = document.getElementById('ms-date').value;
+    window.location = `/trains/?origin=${o}&destination=${d}&date=${dt}`;
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}{{ package.title }} — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .pkg-hero { height:340px; background:linear-gradient(135deg,#4facfe,#00f2fe); position:relative; display:flex; align-items:flex-end; }
+  .pkg-hero-overlay { position:absolute; inset:0; background:rgba(0,0,0,0.4); display:flex; flex-direction:column; justify-content:flex-end; padding:2rem; color:#fff; }
+  .pkg-hero-overlay h1 { font-size:1.8rem; font-weight:800; }
+  .body-wrap { max-width:1100px; margin:0 auto; padding:2rem; display:flex; gap:2rem; }
+  .pkg-main { flex:1; }
+  .pkg-sidebar { width:320px; flex-shrink:0; }
+  .section-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:1.5rem; margin-bottom:1.25rem; }
+  .s-title { font-weight:700; font-size:1rem; margin-bottom:1rem; padding-bottom:8px; border-bottom:1px solid var(--border); }
+  .inc-item { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.88rem; }
+  .day-card { border-left:3px solid var(--secondary); padding-left:1rem; margin-bottom:1.25rem; }
+  .day-num { font-size:0.78rem; font-weight:700; color:var(--secondary); text-transform:uppercase; margin-bottom:2px; }
+  .day-title { font-weight:700; margin-bottom:4px; }
+  .day-desc { font-size:0.88rem; color:#555; }
+  .highlight-item { background:#f0f9ff; padding:8px 12px; border-radius:8px; margin-bottom:6px; font-size:0.88rem; display:flex; align-items:center; gap:8px; }
+  .book-sticky { position:sticky; top:80px; }
+  .book-card { background:#fff; border-radius:var(--radius); box-shadow:0 8px 24px rgba(0,0,0,0.12); padding:1.5rem; }
+  .discount-badge { background:var(--primary); color:#fff; padding:3px 8px; border-radius:4px; font-size:0.78rem; font-weight:700; margin-left:8px; }
+  @media(max-width:900px) { .body-wrap { flex-direction:column; } .pkg-sidebar { width:100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pkg-hero">
+  {% if package.thumbnail %}
+  <img src="{{ package.thumbnail.url }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"/>
+  {% else %}
+  {% with dest=package.destination|lower %}
+  <img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" alt="{{ package.title }}"
+    src="{% if 'mathura' in dest %}https://images.unsplash.com/photo-1591793700494-2d9a8cf1aaee?w=1200&q=80
+         {% elif 'amritsar' in dest %}https://images.unsplash.com/photo-1588096344356-9b6c9ee84c50?w=1200&q=80
+         {% elif 'rishikesh' in dest %}https://images.unsplash.com/photo-1500534623283-312aade485b7?w=1200&q=80
+         {% elif 'varanasi' in dest %}https://images.unsplash.com/photo-1561361058-c24cecae35ca?w=1200&q=80
+         {% elif 'puri' in dest %}https://images.unsplash.com/photo-1545569341-9eb8b30979d9?w=1200&q=80
+         {% elif 'mussoorie' in dest or 'shimla' in dest or 'manali' in dest or 'himachal' in dest %}https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=1200&q=80
+         {% elif 'corbett' in dest %}https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?w=1200&q=80
+         {% elif 'goa' in dest %}https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=1200&q=80
+         {% elif 'kerala' in dest or 'munnar' in dest or 'alleppey' in dest %}https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=1200&q=80
+         {% elif 'kashmir' in dest or 'srinagar' in dest %}https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1200&q=80
+         {% elif 'jaipur' in dest or 'rajasthan' in dest or 'udaipur' in dest or 'jodhpur' in dest %}https://images.unsplash.com/photo-1599661046289-e31897846e41?w=1200&q=80
+         {% elif 'andaman' in dest or 'maldives' in dest or 'lakshadweep' in dest %}https://images.unsplash.com/photo-1573843981267-be1999ff37cd?w=1200&q=80
+         {% elif 'ooty' in dest or 'coorg' in dest %}https://images.unsplash.com/photo-1580289142146-a4a9d6536a1e?w=1200&q=80
+         {% elif 'thailand' in dest or 'bangkok' in dest or 'phuket' in dest %}https://images.unsplash.com/photo-1528181304800-259b08848526?w=1200&q=80
+         {% elif 'chopta' in dest or 'tungnath' in dest or 'spiti' in dest or 'trek' in dest %}https://images.unsplash.com/photo-1551632811-561732d1e306?w=1200&q=80
+         {% elif 'darjeeling' in dest %}https://images.unsplash.com/photo-1544634076-a90160ddf22e?w=1200&q=80
+         {% elif 'ranthambore' in dest or 'tiger' in dest or 'safari' in dest or 'kaziranga' in dest or 'sundarban' in dest %}https://images.unsplash.com/photo-1549366021-9f761d450615?w=1200&q=80
+         {% elif 'tirupati' in dest or 'shirdi' in dest %}https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=1200&q=80
+         {% elif 'leh' in dest or 'ladakh' in dest %}https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=1200&q=80
+         {% elif 'auli' in dest %}https://images.unsplash.com/photo-1551524559-8af4e6624178?w=1200&q=80
+         {% elif 'hampi' in dest or 'badami' in dest %}https://images.unsplash.com/photo-1600100397608-f43d2b3f8a3b?w=1200&q=80
+         {% elif 'meghalaya' in dest %}https://images.unsplash.com/photo-1626016752897-88109c6db6e6?w=1200&q=80
+         {% elif 'kedarnath' in dest or 'char dham' in dest or 'uttarakhand' in dest or 'gangotri' in dest or 'yamunotri' in dest or 'badrinath' in dest %}https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=1200&q=80
+         {% else %}https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=1200&q=80
+         {% endif %}"/>
+  {% endwith %}
+  {% endif %}
+  <div class="pkg-hero-overlay">
+    {% if package.is_featured %}<div style="margin-bottom:8px"><span style="background:var(--primary);padding:3px 10px;border-radius:4px;font-size:0.82rem;font-weight:700">⭐ Featured</span></div>{% endif %}
+    <h1>{{ package.title }}</h1>
+    <div style="margin-top:6px;opacity:0.9">
+      <span><i class="fa fa-map-marker-alt"></i> {{ package.destination }}, {{ package.country }}</span>
+      &nbsp;&bull;&nbsp;
+      <span><i class="fa fa-moon"></i> {{ package.duration_nights }} Nights / {{ package.duration_days }} Days</span>
+      {% if package.avg_rating > 0 %}&nbsp;&bull;&nbsp;<span><i class="fa fa-star" style="color:#f5a623"></i> {{ package.avg_rating }} ({{ package.total_reviews }} reviews)</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="body-wrap">
+  <div class="pkg-main">
+
+    <!-- OVERVIEW -->
+    <div class="section-card">
+      <div class="s-title">Package Overview</div>
+      <p style="font-size:0.92rem;line-height:1.7;color:#555">{{ package.description }}</p>
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1rem">
+        {% if package.includes_flight %}<span class="badge badge-info"><i class="fa fa-plane"></i> Flight Included</span>{% endif %}
+        {% if package.includes_hotel %}<span class="badge badge-success"><i class="fa fa-hotel"></i> Hotel Included</span>{% endif %}
+        {% if package.includes_meals %}<span class="badge badge-warning"><i class="fa fa-utensils"></i> Meals Included</span>{% endif %}
+        {% if package.includes_transfers %}<span class="badge badge-info"><i class="fa fa-bus"></i> Transfers Included</span>{% endif %}
+      </div>
+    </div>
+
+    <!-- HIGHLIGHTS -->
+    {% if package.highlights %}
+    <div class="section-card">
+      <div class="s-title">Package Highlights</div>
+      {% for h in package.highlights %}
+      <div class="highlight-item"><i class="fa fa-check-circle" style="color:var(--secondary)"></i> {{ h }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- ITINERARY -->
+    {% if package.itinerary %}
+    <div class="section-card">
+      <div class="s-title">Day-wise Itinerary</div>
+      {% for day in package.itinerary %}
+      <div class="day-card">
+        <div class="day-num">Day {{ day.day }}</div>
+        <div class="day-title">{{ day.title }}</div>
+        <div class="day-desc">{{ day.description }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- INCLUSIONS & EXCLUSIONS -->
+    <div class="grid-2">
+      <div class="section-card">
+        <div class="s-title" style="color:#155724">✅ Inclusions</div>
+        {% for item in package.inclusions %}
+        <div class="inc-item"><i class="fa fa-check" style="color:#28a745"></i> {{ item }}</div>
+        {% empty %}
+        <p style="color:var(--gray);font-size:0.88rem">Not specified.</p>
+        {% endfor %}
+      </div>
+      <div class="section-card">
+        <div class="s-title" style="color:#721c24">❌ Exclusions</div>
+        {% for item in package.exclusions %}
+        <div class="inc-item"><i class="fa fa-times" style="color:var(--primary)"></i> {{ item }}</div>
+        {% empty %}
+        <p style="color:var(--gray);font-size:0.88rem">Not specified.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- BOOKING SIDEBAR -->
+  <div class="pkg-sidebar">
+    <div class="book-sticky">
+      <div class="book-card">
+        <div style="font-size:0.78rem;color:var(--gray)">Starting from</div>
+        <div style="display:flex;align-items:baseline;gap:8px">
+          <span style="font-size:1.8rem;font-weight:800;color:var(--dark)">₹{{ package.price_per_person }}</span>
+          {% if package.original_price %}<span style="text-decoration:line-through;color:var(--gray)">₹{{ package.original_price }}</span>
+          <span class="discount-badge">{{ package.discount_percent }}% OFF</span>{% endif %}
+        </div>
+        <div style="font-size:0.78rem;color:var(--gray);margin-bottom:1rem">per person (excl. taxes)</div>
+
+        <!-- DEPARTURE DATE -->
+        <div class="form-group">
+          <label>Select Departure Date</label>
+          <select class="form-control" id="departure-select">
+            <option value="">Choose departure...</option>
+            {% for dep in package.departures.all %}
+            <option value="{{ dep.id }}" data-price="{{ dep.price_per_person }}" data-slots="{{ dep.available_slots }}">
+              {{ dep.departure_date }} — ₹{{ dep.price_per_person }} ({{ dep.available_slots }} slots)
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Adults</label>
+            <input class="form-control" type="number" id="num-adults" value="2" min="1" onchange="calcTotal()"/>
+          </div>
+          <div class="form-group">
+            <label>Children</label>
+            <input class="form-control" type="number" id="num-children" value="0" min="0" onchange="calcTotal()"/>
+          </div>
+        </div>
+
+        <div id="total-section" style="background:var(--light);padding:1rem;border-radius:8px;font-size:0.88rem;margin-bottom:1rem;display:none">
+          <div style="display:flex;justify-content:space-between"><span>Base Amount</span><span id="t-base"></span></div>
+          <div style="display:flex;justify-content:space-between"><span>Taxes (5%)</span><span id="t-tax"></span></div>
+          <div style="display:flex;justify-content:space-between;font-weight:800;border-top:1px solid var(--border);padding-top:8px;margin-top:8px"><span>Total</span><span id="t-total"></span></div>
+        </div>
+
+        <button class="btn btn-primary" style="width:100%;padding:12px" onclick="bookPackage()" id="book-pkg-btn">Book Now</button>
+        <div style="text-align:center;font-size:0.75rem;color:var(--gray);margin-top:8px">
+          <i class="fa fa-phone" style="color:var(--secondary)"></i> Need help? Call 1800-XXX-XXXX
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const PKG_ID = {{ package.id }};
+
+  document.getElementById('departure-select').addEventListener('change', calcTotal);
+
+  function calcTotal() {
+    const sel = document.getElementById('departure-select');
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) { document.getElementById('total-section').style.display='none'; return; }
+    const price = parseFloat(opt.dataset.price);
+    const adults = parseInt(document.getElementById('num-adults').value) || 0;
+    const children = parseInt(document.getElementById('num-children').value) || 0;
+    const total_persons = adults + children;
+    const base = price * total_persons;
+    const tax = base * 0.05;
+    document.getElementById('t-base').textContent = '₹' + base.toLocaleString('en-IN');
+    document.getElementById('t-tax').textContent = '₹' + Math.round(tax).toLocaleString('en-IN');
+    document.getElementById('t-total').textContent = '₹' + Math.round(base+tax).toLocaleString('en-IN');
+    document.getElementById('total-section').style.display = 'block';
+  }
+
+  async function bookPackage() {
+    if (!localStorage.getItem('mmt_token')) { window.location = '/login/?next=/holidays/{{ package.id }}/'; return; }
+    const depId = document.getElementById('departure-select').value;
+    if (!depId) { showToast('Please select a departure date.', 'error'); return; }
+    const adults = parseInt(document.getElementById('num-adults').value);
+    const children = parseInt(document.getElementById('num-children').value);
+    const btn = document.getElementById('book-pkg-btn');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+    try {
+      const booking = await api('/api/bookings/holiday/create/', 'POST', {
+        package_id: PKG_ID, departure_id: parseInt(depId),
+        num_adults: adults, num_children: children,
+        travelers: Array.from({length:adults+children}, (_,i) => ({ name:`Traveller ${i+1}` })),
+      });
+      window.location = `/payment/${booking.booking_id}/`;
+    } catch(e) {
+      showToast(e.error || 'Booking failed.', 'error');
+      btn.disabled=false; btn.textContent='Book Now';
+    }
+  }
+</script>
+{% endblock %}

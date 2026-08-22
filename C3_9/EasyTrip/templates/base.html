@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}MakeMyTrip{% endblock %}</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --primary:#e8103a;--primary-dark:#c00d30;--secondary:#05a6e0;
+      --dark:#1a1a2e;--light:#f8f9fa;--gray:#6c757d;
+      --border:#dee2e6;--shadow:0 2px 12px rgba(0,0,0,.1);--radius:8px;
+    }
+    body{font-family:'Segoe UI',sans-serif;background:#f0f2f5;color:#333}
+
+    /* ── NAV ── */
+    nav{background:var(--dark);padding:0 2rem;display:flex;align-items:center;
+        justify-content:space-between;height:60px;position:sticky;top:0;z-index:1000;
+        box-shadow:var(--shadow)}
+    .nav-logo{color:#fff;font-size:1.5rem;font-weight:700;text-decoration:none}
+    .nav-logo span{color:var(--secondary)}
+    .nav-links{display:flex;gap:1.5rem;align-items:center}
+    .nav-links a{color:#ccc;text-decoration:none;font-size:.9rem;transition:color .2s;
+                 display:flex;align-items:center;gap:4px}
+    .nav-links a:hover,.nav-links a.active{color:#fff}
+    .nav-auth{display:flex;gap:.75rem}
+    /* hamburger */
+    .nav-burger{display:none;background:none;border:none;color:#fff;font-size:1.4rem;cursor:pointer}
+    .nav-mobile{display:none;flex-direction:column;background:var(--dark);
+                padding:1rem 2rem;gap:.75rem}
+    .nav-mobile a{color:#ccc;text-decoration:none;font-size:.95rem;padding:6px 0;
+                  border-bottom:1px solid rgba(255,255,255,.07)}
+    .nav-mobile.open{display:flex}
+
+    /* ── BUTTONS ── */
+    .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;
+         border-radius:var(--radius);font-size:.9rem;cursor:pointer;border:none;
+         text-decoration:none;transition:all .2s;font-weight:500}
+    .btn-primary{background:var(--primary);color:#fff}
+    .btn-primary:hover{background:var(--primary-dark)}
+    .btn-outline{background:transparent;color:#fff;border:1px solid #fff}
+    .btn-outline:hover{background:#fff;color:var(--dark)}
+    .btn-secondary{background:var(--secondary);color:#fff}
+    .btn-secondary:hover{opacity:.9}
+    .btn-success{background:#28a745;color:#fff}
+    .btn-danger{background:var(--primary);color:#fff}
+    .btn-sm{padding:5px 12px;font-size:.82rem}
+    .btn-lg{padding:12px 28px;font-size:1rem}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+
+    /* ── MAIN ── */
+    main{min-height:calc(100vh - 120px)}
+
+    /* ── CARDS ── */
+    .card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+    .card-body{padding:1.25rem}
+
+    /* ── FORMS ── */
+    .form-group{margin-bottom:1rem}
+    .form-group label{display:block;font-size:.85rem;font-weight:600;margin-bottom:4px;color:#555}
+    .form-control{width:100%;padding:10px 12px;border:1px solid var(--border);
+                  border-radius:var(--radius);font-size:.92rem;outline:none;
+                  transition:border .2s;background:#fff}
+    .form-control:focus{border-color:var(--secondary)}
+    textarea.form-control{resize:vertical;min-height:80px}
+    select.form-control{cursor:pointer}
+
+    /* ── ALERTS ── */
+    .alert{padding:12px 16px;border-radius:var(--radius);margin-bottom:1rem;font-size:.9rem}
+    .alert-success{background:#d4edda;color:#155724;border:1px solid #c3e6cb}
+    .alert-danger {background:#f8d7da;color:#721c24;border:1px solid #f5c6cb}
+    .alert-info   {background:#d1ecf1;color:#0c5460;border:1px solid #bee5eb}
+    .alert-warning{background:#fff3cd;color:#856404;border:1px solid #ffeeba}
+
+    /* ── BADGES ── */
+    .badge{padding:3px 8px;border-radius:12px;font-size:.75rem;font-weight:600}
+    .badge-success{background:#e9fbe9;color:#155724}
+    .badge-danger {background:#fdecea;color:#721c24}
+    .badge-info   {background:#e3f4f9;color:#0c5460}
+    .badge-warning{background:#fff3cd;color:#856404}
+
+    /* ── STARS ── */
+    .stars{color:#f5a623}
+
+    /* ── FOOTER ── */
+    footer{background:var(--dark);color:#aaa;padding:2.5rem 2rem 1.5rem}
+    .footer-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2rem;margin-bottom:2rem}
+    .footer-col h4{color:#fff;font-size:.9rem;margin-bottom:1rem;font-weight:700;
+                   text-transform:uppercase;letter-spacing:.5px}
+    .footer-col a{display:block;color:#aaa;text-decoration:none;font-size:.85rem;
+                  margin-bottom:6px;transition:color .2s}
+    .footer-col a:hover{color:var(--secondary)}
+    .footer-bottom{border-top:1px solid rgba(255,255,255,.08);padding-top:1.25rem;
+                   display:flex;justify-content:space-between;align-items:center;
+                   font-size:.82rem;flex-wrap:wrap;gap:.5rem}
+    .footer-social a{color:#aaa;font-size:1.1rem;margin-left:10px;transition:color .2s}
+    .footer-social a:hover{color:var(--secondary)}
+
+    /* ── TABS ── */
+    .tabs{display:flex;border-bottom:2px solid var(--border);margin-bottom:1.5rem}
+    .tab-btn{padding:10px 24px;border:none;background:none;cursor:pointer;font-size:.95rem;
+             color:var(--gray);border-bottom:3px solid transparent;margin-bottom:-2px;
+             transition:all .2s;display:flex;align-items:center;gap:6px}
+    .tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+
+    /* ── GRIDS ── */
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem}
+    .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:1.25rem}
+
+    /* ── SECTIONS ── */
+    .section{padding:2.5rem 2rem}
+    .section-title{font-size:1.4rem;font-weight:700;margin-bottom:1.5rem;color:var(--dark);
+                   display:flex;align-items:center;justify-content:space-between}
+
+    /* ── MODAL ── */
+    .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);
+                   z-index:2000;justify-content:center;align-items:center;padding:1rem}
+    .modal-overlay.open{display:flex}
+    .modal{background:#fff;border-radius:12px;padding:2rem;width:100%;max-width:480px;
+           position:relative;max-height:90vh;overflow-y:auto}
+    .modal-close{position:absolute;top:12px;right:16px;background:none;border:none;
+                 font-size:1.4rem;cursor:pointer;color:var(--gray);line-height:1}
+    .modal-title{font-size:1.2rem;font-weight:700;margin-bottom:1.25rem}
+
+    /* ── TOAST ── */
+    #toast-container{position:fixed;bottom:24px;right:24px;z-index:3000;
+                     display:flex;flex-direction:column;gap:8px}
+    .toast{background:#333;color:#fff;padding:12px 20px;border-radius:var(--radius);
+           font-size:.9rem;opacity:0;transform:translateY(10px);
+           transition:all .3s;min-width:240px;box-shadow:var(--shadow)}
+    .toast.show{opacity:1;transform:translateY(0)}
+    .toast.success{background:#28a745}
+    .toast.error{background:var(--primary)}
+
+    /* ── SPINNER ── */
+    .spinner{display:inline-block;width:22px;height:22px;border:3px solid rgba(255,255,255,.3);
+             border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+    .spinner-dark{border-color:rgba(0,0,0,.1);border-top-color:var(--primary)}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* ── SKELETON LOADER ── */
+    .skeleton{background:linear-gradient(90deg,#f0f0f0 25%,#e0e0e0 50%,#f0f0f0 75%);
+              background-size:200% 100%;animation:shimmer 1.5s infinite;
+              border-radius:4px}
+    @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+    /* ── PAGINATION ── */
+    .pagination{display:flex;gap:6px;justify-content:center;margin-top:1.5rem;flex-wrap:wrap}
+    .page-btn{padding:7px 13px;border:1px solid var(--border);border-radius:6px;
+              background:#fff;cursor:pointer;font-size:.88rem;transition:all .2s}
+    .page-btn.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .page-btn:hover:not(.active){background:var(--light)}
+
+    /* ── BREADCRUMB ── */
+    .breadcrumb{display:flex;align-items:center;gap:6px;font-size:.82rem;color:var(--gray);padding:.75rem 2rem;background:#fff;border-bottom:1px solid var(--border)}
+    .breadcrumb a{color:var(--secondary);text-decoration:none}
+    .breadcrumb span{color:var(--gray)}
+
+    /* ── NO RESULTS ── */
+    .empty-box{text-align:center;padding:4rem 2rem;color:var(--gray)}
+    .empty-box i{font-size:3.5rem;opacity:.25;margin-bottom:1rem;display:block}
+    .empty-box h3{font-size:1.1rem;margin-bottom:.5rem;color:#555}
+    .empty-box p{font-size:.88rem}
+
+    /* ── RESPONSIVE ── */
+    @media(max-width:768px){
+      nav{padding:0 1rem}
+      .nav-links,.nav-auth{display:none}
+      .nav-burger{display:block}
+      .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+      .section{padding:1.5rem 1rem}
+      .footer-grid{grid-template-columns:1fr 1fr}
+    }
+    @media(max-width:480px){
+      .footer-grid{grid-template-columns:1fr}
+      .footer-bottom{flex-direction:column;text-align:center}
+    }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<nav>
+  <a href="/" class="nav-logo">Make<span>My</span>Trip</a>
+  <div class="nav-links">
+    <a href="/flights/"><i class="fa fa-plane"></i> Flights</a>
+    <a href="/hotels/"><i class="fa fa-hotel"></i> Hotels</a>
+    <a href="/trains/"><i class="fa fa-train"></i> Trains</a>
+    <a href="/buses/"><i class="fa fa-bus"></i> Buses</a>
+    <a href="/holidays/"><i class="fa fa-umbrella-beach"></i> Holidays</a>
+  </div>
+  <div class="nav-auth" id="nav-auth">
+    <a href="/login/"    class="btn btn-outline btn-sm">Login</a>
+    <a href="/register/" class="btn btn-primary btn-sm">Sign Up</a>
+  </div>
+  <button class="nav-burger" onclick="toggleMobileNav()" aria-label="Menu">
+    <i class="fa fa-bars"></i>
+  </button>
+</nav>
+<div class="nav-mobile" id="mobile-nav">
+  <a href="/flights/"><i class="fa fa-plane"></i> Flights</a>
+  <a href="/hotels/"><i class="fa fa-hotel"></i> Hotels</a>
+  <a href="/trains/"><i class="fa fa-train"></i> Trains</a>
+  <a href="/buses/"><i class="fa fa-bus"></i> Buses</a>
+  <a href="/holidays/"><i class="fa fa-umbrella-beach"></i> Holidays</a>
+  <a href="/bookings/"><i class="fa fa-suitcase-rolling"></i> My Trips</a>
+  <a href="/profile/"><i class="fa fa-user"></i> Profile</a>
+</div>
+
+<div id="back-btn-bar" style="display:none;background:#fff;border-bottom:1px solid var(--border);padding:8px 2rem">
+  <button onclick="goBack()" style="background:none;border:none;cursor:pointer;color:var(--secondary);font-size:.9rem;font-weight:500;display:flex;align-items:center;gap:6px;padding:4px 0">
+    <i class="fa fa-arrow-left"></i> Back
+  </button>
+</div>
+
+<main>{% block content %}{% endblock %}</main>
+
+<footer>
+  <div class="footer-grid">
+    <div class="footer-col">
+      <h4>Company</h4>
+      <a href="/about/">About Us</a>
+      <a href="/careers/">Careers</a>
+      <a href="/press/">Press</a>
+      <a href="/contact/">Contact Us</a>
+    </div>
+    <div class="footer-col">
+      <h4>Support</h4>
+      <a href="/faq/">FAQs</a>
+      <a href="/terms/">Terms of Service</a>
+      <a href="/privacy/">Privacy Policy</a>
+      <a href="/cancellation/">Cancellation Policy</a>
+    </div>
+    <div class="footer-col">
+      <h4>Travel</h4>
+      <a href="/flights/">Flights</a>
+      <a href="/hotels/">Hotels</a>
+      <a href="/holidays/">Holiday Packages</a>
+      <a href="/trains/">Trains</a>
+    </div>
+    <div class="footer-col">
+      <h4>Connect</h4>
+      <a href="#"><i class="fab fa-facebook"></i> Facebook</a>
+      <a href="#"><i class="fab fa-twitter"></i> Twitter</a>
+      <a href="#"><i class="fab fa-instagram"></i> Instagram</a>
+      <a href="#"><i class="fab fa-youtube"></i> YouTube</a>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2026 MakeMyTrip Clone. All rights reserved.</span>
+    <div class="footer-social">
+      <a href="#"><i class="fab fa-facebook-f"></i></a>
+      <a href="#"><i class="fab fa-twitter"></i></a>
+      <a href="#"><i class="fab fa-instagram"></i></a>
+    </div>
+  </div>
+</footer>
+
+<div id="toast-container"></div>
+
+<script>
+/* ── BACK BUTTON ── */
+(function(){
+  const path = window.location.pathname;
+  const hideOn = ['/', '/login/', '/register/'];
+  if (!hideOn.includes(path)) {
+    document.getElementById('back-btn-bar').style.display = 'block';
+  }
+})();
+
+function goBack(){
+  if (document.referrer && document.referrer !== window.location.href) {
+    history.back();
+  } else {
+    window.location.href = '/';
+  }
+}
+
+/* ── MOBILE NAV ── */
+function toggleMobileNav(){
+  document.getElementById('mobile-nav').classList.toggle('open');
+}
+
+/* ── AUTH STATE ── */
+const _token = localStorage.getItem('mmt_token');
+const _user  = JSON.parse(localStorage.getItem('mmt_user')||'null');
+if(_token && _user){
+  document.getElementById('nav-auth').innerHTML=`
+    <a href="/profile/" class="btn btn-outline btn-sm" style="font-size:.82rem">
+      <i class="fa fa-user"></i> ${_user.first_name||_user.username}
+    </a>
+    <a href="/bookings/" class="btn btn-outline btn-sm" style="font-size:.82rem">
+      <i class="fa fa-suitcase-rolling"></i> Trips
+    </a>
+    <button class="btn btn-primary btn-sm" style="font-size:.82rem" onclick="logout()">
+      <i class="fa fa-sign-out-alt"></i> Logout
+    </button>`;
+}
+
+function logout(){
+  fetch('/api/auth/logout/',{method:'POST',
+    headers:{Authorization:'Token '+localStorage.getItem('mmt_token')}});
+  localStorage.removeItem('mmt_token');
+  localStorage.removeItem('mmt_user');
+  window.location.href='/';
+}
+
+/* ── TOAST ── */
+function showToast(msg,type=''){
+  const c=document.getElementById('toast-container');
+  const t=document.createElement('div');
+  t.className='toast '+type;
+  t.innerHTML=`<i class="fa fa-${type==='success'?'check-circle':type==='error'?'times-circle':'info-circle'}"></i> ${msg}`;
+  c.appendChild(t);
+  setTimeout(()=>t.classList.add('show'),10);
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),400)},3500);
+}
+
+/* ── API HELPER ── */
+async function api(url,method='GET',body=null){
+  const opts={method,headers:{'Content-Type':'application/json'}};
+  const tok=localStorage.getItem('mmt_token');
+  if(tok) opts.headers['Authorization']='Token '+tok;
+  if(body) opts.body=JSON.stringify(body);
+  const res=await fetch(url,opts);
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok) throw data;
+  return data;
+}
+
+/* ── SET ACTIVE NAV ── */
+(function(){
+  const path=window.location.pathname;
+  document.querySelectorAll('.nav-links a').forEach(a=>{
+    if(path.startsWith(a.getAttribute('href').replace(/\/$/,'')+'/') ||
+       a.getAttribute('href')===path)
+      a.classList.add('active');
+  });
+})();
+
+/* ── CLOSE MODAL ON OVERLAY CLICK ── */
+document.addEventListener('click',e=>{
+  if(e.target.classList.contains('modal-overlay'))
+    e.target.classList.remove('open');
+});
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

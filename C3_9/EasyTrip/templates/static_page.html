@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — MakeMyTrip{% endblock %}
+{% block content %}
+<div style="max-width:860px;margin:2.5rem auto;padding:0 1.5rem">
+  <div style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:2.5rem">
+    <h1 style="font-size:1.6rem;font-weight:800;margin-bottom:1.5rem;color:var(--dark);
+               padding-bottom:1rem;border-bottom:2px solid var(--border)">{{ heading }}</h1>
+    <div style="line-height:1.8;color:#333">{{ body|safe }}</div>
+  </div>
+</div>
+{% endblock %}

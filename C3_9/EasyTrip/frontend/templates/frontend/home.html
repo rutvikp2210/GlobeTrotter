@@ -1,0 +1,24 @@
+{% extends "frontend/base.html" %}
+{% block title %}MMT Clone — book flights, hotels, trains, buses & holidays{% endblock %}
+{% block back_button %}{% endblock %}
+
+{% block content %}
+<div style="text-align:center;padding:60px 0 30px;">
+  <div class="eyebrow">Where to, next?</div>
+  <h1 style="font-size:2.4rem;margin-top:10px;">Flights, hotels, trains, buses & holidays — all in one place.</h1>
+  <p style="color:var(--muted);margin-top:12px;max-width:520px;margin-left:auto;margin-right:auto;">
+    This is the server-rendered booking and payment flow. Search and listing pages are served via the
+    <span class="mono">/api/</span> endpoints documented in the README.
+  </p>
+  <div style="margin-top:28px;">
+    {% if user.is_authenticated %}
+      <a href="{% url 'frontend:my_bookings' %}" class="btn-primary" style="text-decoration:none;display:inline-block;">View my bookings</a>
+    {% else %}
+      <div style="display:flex;gap:12px;justify-content:center;">
+        <a href="{% url 'frontend:login' %}" class="btn-primary" style="text-decoration:none;display:inline-block;">Log in</a>
+        <a href="{% url 'frontend:register' %}" class="btn-secondary" style="text-decoration:none;display:inline-block;">Create account</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

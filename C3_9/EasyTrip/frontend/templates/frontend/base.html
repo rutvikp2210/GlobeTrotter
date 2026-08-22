@@ -1,0 +1,301 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}MMT Clone{% endblock %}</title>
+<style>
+  :root {
+    --navy: #1B1B3A;
+    --navy-light: #2C2C56;
+    --marigold: #F2A93B;
+    --marigold-dark: #D6900F;
+    --paper: #FBF8F2;
+    --paper-dim: #F1ECE1;
+    --charcoal: #23222B;
+    --muted: #6F6B7A;
+    --success: #2E7D5B;
+    --rust: #C0533E;
+    --line: #DEDAD0;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--charcoal);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .display {
+    font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+
+  .mono {
+    font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
+    letter-spacing: 0.02em;
+  }
+
+  a { color: inherit; text-decoration: none; }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    background: var(--navy);
+    color: var(--paper);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .topbar .brand {
+    font-family: "Source Serif 4", Georgia, serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .topbar .brand .dot { color: var(--marigold); }
+  .topbar nav { display: flex; gap: 18px; font-size: 0.9rem; opacity: 0.9; }
+
+  /* ---------- Back button (consistent on every page) ---------- */
+  .page-head {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 28px 20px 0;
+  }
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--navy);
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 9px 16px 9px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .back-btn:hover {
+    background: var(--paper-dim);
+    border-color: var(--navy-light);
+  }
+  .back-btn:active { transform: scale(0.97); }
+  .back-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .back-btn:focus-visible {
+    outline: 2px solid var(--marigold-dark);
+    outline-offset: 2px;
+  }
+
+  /* ---------- Page shell ---------- */
+  .page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 18px 20px 64px;
+  }
+
+  /* ---------- Ticket stub card (signature element) ---------- */
+  .ticket {
+    background: #fff;
+    border-radius: var(--radius);
+    box-shadow: 0 1px 2px rgba(27,27,58,0.06), 0 8px 24px rgba(27,27,58,0.08);
+    overflow: hidden;
+    animation: rise 0.35s ease;
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .ticket-main { padding: 28px 28px 22px; }
+  .ticket-stub-divider {
+    position: relative;
+    height: 0;
+    border-top: 2px dashed var(--line);
+    margin: 0 0;
+  }
+  .ticket-stub-divider::before,
+  .ticket-stub-divider::after {
+    content: "";
+    position: absolute;
+    top: -11px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--paper);
+  }
+  .ticket-stub-divider::before { left: -11px; }
+  .ticket-stub-divider::after { right: -11px; }
+  .ticket-stub { padding: 20px 28px 26px; background: var(--paper-dim); }
+
+  .eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--marigold-dark);
+  }
+
+  .pnr {
+    display: inline-block;
+    background: var(--navy);
+    color: var(--marigold);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .status-confirmed { background: rgba(46,125,91,0.12); color: var(--success); }
+  .status-pending { background: rgba(242,169,59,0.18); color: var(--marigold-dark); }
+  .status-cancelled, .status-failed { background: rgba(192,83,62,0.12); color: var(--rust); }
+
+  .btn-primary {
+    background: var(--marigold);
+    color: var(--navy);
+    border: none;
+    padding: 13px 24px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .btn-primary:hover { background: var(--marigold-dark); color: #fff; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--navy);
+    border: 1.5px solid var(--navy);
+    padding: 12px 22px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    cursor: pointer;
+  }
+  .btn-secondary:hover { background: var(--navy); color: #fff; }
+
+  .field-row { margin-bottom: 16px; }
+  .field-row label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .field-row input, .field-row select {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    background: #fff;
+  }
+  .field-row input:focus, .field-row select:focus {
+    outline: none;
+    border-color: var(--marigold-dark);
+    box-shadow: 0 0 0 3px rgba(242,169,59,0.18);
+  }
+
+  .row-split { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; }
+  .row-split .label { color: var(--muted); font-size: 0.9rem; }
+  .row-split .value { font-weight: 600; }
+  .row-split.total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 14px; }
+  .row-split.total .value { font-size: 1.3rem; font-family: "Source Serif 4", serif; color: var(--navy); }
+
+  .alert {
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 0.9rem;
+    margin-bottom: 18px;
+  }
+  .alert-error { background: rgba(192,83,62,0.1); color: var(--rust); border: 1px solid rgba(192,83,62,0.25); }
+  .alert-success { background: rgba(46,125,91,0.1); color: var(--success); border: 1px solid rgba(46,125,91,0.25); }
+
+  .payment-method-list { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 24px; }
+  .payment-method {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .payment-method:hover { border-color: var(--marigold); }
+  .payment-method.selected { border-color: var(--marigold-dark); background: rgba(242,169,59,0.06); }
+  .payment-method input[type="radio"] { accent-color: var(--marigold-dark); width: 18px; height: 18px; }
+  .payment-method .pm-label { font-weight: 600; font-size: 0.95rem; }
+  .payment-method .pm-sub { font-size: 0.8rem; color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ticket { animation: none; }
+  }
+
+  @media (max-width: 600px) {
+    .ticket-main, .ticket-stub { padding-left: 18px; padding-right: 18px; }
+  }
+</style>
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<div class="topbar">
+  <a href="{% url 'frontend:home' %}" class="brand"><span class="dot">●</span> MMT<span style="opacity:.6;font-weight:400;">clone</span></a>
+  <nav>
+    {% if user.is_authenticated %}
+      <a href="{% url 'frontend:my_bookings' %}">My bookings</a>
+      <span>Wallet ₹{{ user.mmt_wallet_balance|default:"0.00" }}</span>
+      <form method="post" action="{% url 'frontend:logout' %}" style="display:inline;margin:0;">
+        {% csrf_token %}
+        <button type="submit" style="background:none;border:none;color:inherit;font:inherit;opacity:0.9;cursor:pointer;padding:0;">Log out</button>
+      </form>
+    {% else %}
+      <a href="{% url 'frontend:login' %}">Log in</a>
+      <a href="{% url 'frontend:register' %}">Sign up</a>
+    {% endif %}
+  </nav>
+</div>
+
+<div class="page-head">
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert {% if message.tags == 'error' %}alert-error{% else %}alert-success{% endif %}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+  {% block back_button %}
+    <a href="{% block back_url %}{% url 'frontend:home' %}{% endblock %}" class="back-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      {% block back_label %}Back{% endblock %}
+    </a>
+  {% endblock %}
+</div>
+
+<div class="page">
+  {% block content %}{% endblock %}
+</div>
+
+</body>
+</html>

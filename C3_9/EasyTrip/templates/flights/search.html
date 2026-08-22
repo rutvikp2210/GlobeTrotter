@@ -1,0 +1,347 @@
+{% extends "base.html" %}
+{% block title %}Flight Search — MakeMyTrip{% endblock %}
+{% block extra_css %}
+<style>
+.search-header{background:var(--dark);padding:1rem 2rem;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.mi{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;
+    padding:7px 12px;border-radius:6px;font-size:.88rem;outline:none}
+.mi::placeholder{color:#aaa}.mi option{background:#1a1a2e}
+
+.rl{display:flex;gap:1.25rem;padding:1.25rem 2rem;align-items:flex-start}
+.sidebar{width:256px;flex-shrink:0}
+.results{flex:1;min-width:0}
+
+.fc{background:#fff;border-radius:var(--radius);padding:1.1rem 1.25rem;
+    box-shadow:var(--shadow);margin-bottom:.85rem}
+.fc-title{font-weight:700;font-size:.85rem;margin-bottom:.75rem;
+          padding-bottom:6px;border-bottom:1px solid var(--border);color:var(--dark)}
+.fopt{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:.84rem;cursor:pointer}
+
+.sort-bar{background:#fff;border-radius:var(--radius);padding:.65rem 1rem;
+          box-shadow:var(--shadow);margin-bottom:.85rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.sb{padding:5px 14px;border:1px solid var(--border);border-radius:20px;background:#fff;
+    cursor:pointer;font-size:.8rem;transition:all .2s}
+.sb.active{background:var(--dark);color:#fff;border-color:var(--dark)}
+
+/* flight result card */
+.flight-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);
+             margin-bottom:.75rem;padding:1.1rem 1.25rem;display:flex;align-items:center;
+             gap:1rem;transition:box-shadow .2s;cursor:pointer}
+.flight-card:hover{box-shadow:0 4px 20px rgba(0,0,0,.15)}
+.al-logo{width:44px;height:44px;border-radius:8px;background:var(--light);flex-shrink:0;
+         display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.75rem;color:var(--dark)}
+.route-wrap{flex:1;display:flex;align-items:center;gap:.75rem;min-width:0}
+.tb{text-align:center;min-width:60px}
+.tb .t{font-size:1.15rem;font-weight:800}
+.tb .c{font-size:.72rem;color:var(--gray)}
+.dur-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
+.dur-line{width:100%;height:1px;background:var(--border);position:relative}
+.dur-line::after{content:'✈';position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:.8rem;color:var(--secondary)}
+.tags-col{min-width:140px}
+.price-col{text-align:right;min-width:110px}
+.price-col .pr{font-size:1.25rem;font-weight:800;color:var(--dark)}
+.price-col .pp{font-size:.72rem;color:var(--gray)}
+
+/* passenger modal */
+.pax-row{display:flex;align-items:center;gap:.75rem;padding:.75rem 0;border-bottom:1px solid var(--border)}
+.pax-row:last-child{border-bottom:none}
+
+@media(max-width:900px){.rl{flex-direction:column}.sidebar{width:100%}}
+@media(max-width:600px){.route-wrap{flex-wrap:wrap}.tags-col{display:none}}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Mini search bar -->
+<div class="search-header">
+  <input class="mi" type="text" id="ms-o" placeholder="From (DEL)" value="{{ request.GET.origin }}"/>
+  <span style="color:#aaa;font-size:1.1rem">→</span>
+  <input class="mi" type="text" id="ms-d" placeholder="To (BOM)" value="{{ request.GET.destination }}"/>
+  <input class="mi" type="date" id="ms-dt" value="{{ request.GET.date }}"/>
+  <select class="mi" id="ms-cls">
+    <option value="ECONOMY">Economy</option>
+    <option value="PREMIUM_ECONOMY">Premium Economy</option>
+    <option value="BUSINESS">Business</option>
+    <option value="FIRST">First Class</option>
+  </select>
+  <input class="mi" type="number" id="ms-pax" value="{{ request.GET.passengers|default:1 }}" min="1" max="9" style="width:60px"/>
+  <button class="btn btn-primary btn-sm" onclick="reSearch()"><i class="fa fa-search"></i> Search</button>
+</div>
+
+<div class="rl">
+  <!-- SIDEBAR FILTERS -->
+  <aside class="sidebar">
+    <div class="fc">
+      <div class="fc-title">Price Range</div>
+      <input type="range" id="pf" min="500" max="30000" value="30000"
+             oninput="document.getElementById('pfl').textContent='₹'+Number(this.value).toLocaleString('en-IN');applyFilters()"
+             style="width:100%;accent-color:var(--primary)"/>
+      <div style="display:flex;justify-content:space-between;font-size:.78rem;color:var(--gray)">
+        <span>₹500</span><span id="pfl">₹30,000</span>
+      </div>
+    </div>
+    <div class="fc">
+      <div class="fc-title">Departure Time</div>
+      <label class="fopt"><input type="checkbox" value="early"     onchange="applyFilters()"> Early Morning (12–6am)</label>
+      <label class="fopt"><input type="checkbox" value="morning"   onchange="applyFilters()"> Morning (6am–12pm)</label>
+      <label class="fopt"><input type="checkbox" value="afternoon" onchange="applyFilters()"> Afternoon (12–6pm)</label>
+      <label class="fopt"><input type="checkbox" value="evening"   onchange="applyFilters()"> Evening (6pm–12am)</label>
+    </div>
+    <div class="fc">
+      <div class="fc-title">Airlines</div>
+      <div id="al-filters"></div>
+    </div>
+    <div class="fc">
+      <div class="fc-title">Fare Options</div>
+      <label class="fopt"><input type="checkbox" id="rf" onchange="applyFilters()"> Refundable Only</label>
+      <label class="fopt"><input type="checkbox" id="mf" onchange="applyFilters()"> Meal Included</label>
+    </div>
+  </aside>
+
+  <!-- RESULTS -->
+  <div class="results">
+    <div class="sort-bar">
+      <button class="sb active" onclick="sortBy('current_price',this)">💰 Cheapest</button>
+      <button class="sb" onclick="sortBy('departure_time',this)">⏰ Earliest</button>
+      <button class="sb" onclick="sortBy('duration',this)">⚡ Fastest</button>
+      <span style="margin-left:auto;font-size:.82rem;color:var(--gray)" id="rcount"></span>
+    </div>
+    <div id="flights-list">
+      <div class="empty-box">
+        <div class="spinner spinner-dark" style="width:38px;height:38px;margin:0 auto 1rem"></div>
+        <p>Searching best flights…</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOOKING MODAL -->
+<div class="modal-overlay" id="book-modal">
+  <div class="modal" style="max-width:580px">
+    <button class="modal-close" onclick="document.getElementById('book-modal').classList.remove('open')">×</button>
+    <div class="modal-title" id="bm-title">Book Flight</div>
+    <div id="bm-flight-info"></div>
+    <div id="bm-pax-forms" style="margin:1rem 0"></div>
+    <div style="display:flex;gap:8px;margin-top:.5rem">
+      <input class="form-control" id="bm-promo" placeholder="Promo code" style="flex:1"/>
+      <button class="btn btn-secondary btn-sm" onclick="applyModalPromo()">Apply</button>
+    </div>
+    <div id="bm-promo-msg" style="font-size:.8rem;margin-top:4px"></div>
+    <div style="background:var(--light);border-radius:8px;padding:.85rem;margin-top:1rem;font-size:.88rem">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="color:var(--gray)">Base fare</span><span id="bm-base"></span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="color:var(--gray)">GST (18%)</span><span id="bm-tax"></span></div>
+      <div id="bm-disc-row" style="display:none;justify-content:space-between;margin-bottom:4px">
+        <span style="color:#28a745">Discount</span><span id="bm-disc" style="color:#28a745"></span></div>
+      <div style="display:flex;justify-content:space-between;font-weight:800;font-size:1rem;
+                  border-top:1px solid var(--border);padding-top:8px;margin-top:4px">
+        <span>Total</span><span id="bm-total"></span></div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;padding:12px;margin-top:1rem" onclick="confirmBook()">
+      Proceed to Payment
+    </button>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allFlights=[],selFlight=null,bmDiscount=0;
+const qp=new URLSearchParams(location.search);
+
+document.addEventListener('DOMContentLoaded',loadFlights);
+
+async function loadFlights(){
+  try{
+    const d=await api('/api/flights/search/?'+qp.toString());
+    allFlights=d.results||d;
+    buildAirlineFilters();
+    renderFlights(allFlights);
+  }catch(e){
+    document.getElementById('flights-list').innerHTML=
+      '<div class="empty-box"><i class="fa fa-plane"></i><h3>No flights found</h3><p>Try different dates or routes.</p></div>';
+  }
+}
+
+function renderFlights(list){
+  const el=document.getElementById('flights-list');
+  document.getElementById('rcount').textContent=list.length+' flights found';
+  if(!list.length){
+    el.innerHTML='<div class="empty-box"><i class="fa fa-plane"></i><h3>No flights match your filters</h3></div>';
+    return;
+  }
+  el.innerHTML=list.map(f=>`
+    <div class="flight-card" onclick="openBook(${JSON.stringify(f).replace(/"/g,'&quot;')})">
+      <div class="al-logo">${f.airline_code||'–'}</div>
+      <div class="route-wrap">
+        <div class="tb"><div class="t">${fmt(f.departure_time)}</div><div class="c">${f.origin_code}</div><div class="c" style="font-size:.68rem">${f.origin_city}</div></div>
+        <div class="dur-col">
+          <div class="dur-line"></div>
+          <div style="font-size:.72rem;color:var(--gray)">${f.duration||''}</div>
+          <div style="font-size:.68rem;color:var(--gray)">Non-stop</div>
+        </div>
+        <div class="tb"><div class="t">${fmt(f.arrival_time)}</div><div class="c">${f.destination_code}</div><div class="c" style="font-size:.68rem">${f.destination_city}</div></div>
+      </div>
+      <div class="tags-col">
+        <div style="display:flex;gap:4px;flex-wrap:wrap">
+          ${f.is_refundable?'<span class="badge badge-success">Refundable</span>':'<span class="badge badge-danger">Non-refund</span>'}
+          ${f.meal_included?'<span class="badge badge-info">Meal</span>':''}
+          <span class="badge badge-warning" style="font-size:.68rem">${f.baggage_allowance||''}</span>
+        </div>
+        <div style="font-size:.72rem;color:${f.available_seats<10?'var(--primary)':'var(--gray)'};margin-top:5px">
+          ${f.available_seats} seats left
+        </div>
+      </div>
+      <div class="price-col">
+        <div class="pr">₹${Number(f.current_price).toLocaleString('en-IN')}</div>
+        <div class="pp">per person</div>
+        <span class="btn btn-primary btn-sm" style="margin-top:8px;pointer-events:none">Book</span>
+      </div>
+    </div>`).join('');
+}
+
+function fmt(dt){return new Date(dt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}
+
+function buildAirlineFilters(){
+  const airlines=[...new Set(allFlights.map(f=>f.airline_name))];
+  document.getElementById('al-filters').innerHTML=airlines.map(a=>
+    `<label class="fopt"><input type="checkbox" value="${a}" onchange="applyFilters()"> ${a}</label>`
+  ).join('');
+}
+
+function applyFilters(){
+  const maxP=parseInt(document.getElementById('pf').value);
+  const selAl=[...document.querySelectorAll('#al-filters input:checked')].map(i=>i.value);
+  const refund=document.getElementById('rf').checked;
+  const meal=document.getElementById('mf').checked;
+  const times=[...document.querySelectorAll('.fopt input[type=checkbox]:checked')]
+               .map(i=>i.value).filter(v=>['early','morning','afternoon','evening'].includes(v));
+  renderFlights(allFlights.filter(f=>{
+    if(f.current_price>maxP)return false;
+    if(selAl.length&&!selAl.includes(f.airline_name))return false;
+    if(refund&&!f.is_refundable)return false;
+    if(meal&&!f.meal_included)return false;
+    if(times.length){
+      const h=new Date(f.departure_time).getHours();
+      const slot=h<6?'early':h<12?'morning':h<18?'afternoon':'evening';
+      if(!times.includes(slot))return false;
+    }
+    return true;
+  }));
+}
+
+function sortBy(field,el){
+  document.querySelectorAll('.sb').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  const copy=[...allFlights];
+  copy.sort((a,b)=>{
+    if(field==='duration'){
+      const da=new Date(a.arrival_time)-new Date(a.departure_time);
+      const db=new Date(b.arrival_time)-new Date(b.departure_time);
+      return da-db;
+    }
+    return a[field]>b[field]?1:-1;
+  });
+  allFlights=copy;
+  applyFilters();
+}
+
+function openBook(f){
+  if(!localStorage.getItem('mmt_token')){location.href='/login/?next=/flights/';return}
+  selFlight=f;bmDiscount=0;
+  const pax=parseInt(qp.get('passengers')||1);
+  document.getElementById('bm-title').textContent=`${f.airline_name} ${f.flight_number}`;
+  document.getElementById('bm-flight-info').innerHTML=`
+    <div style="background:var(--light);border-radius:8px;padding:.85rem;font-size:.88rem">
+      <div style="display:flex;justify-content:space-between;font-weight:700">
+        <span>${f.origin_city} (${f.origin_code})</span>
+        <span style="color:var(--secondary)">→</span>
+        <span>${f.destination_city} (${f.destination_code})</span>
+      </div>
+      <div style="color:var(--gray);font-size:.8rem;margin-top:4px">
+        ${fmt(f.departure_time)} → ${fmt(f.arrival_time)} &bull; ${f.duration} &bull; ${f.cabin_class}
+      </div>
+    </div>`;
+  // Passenger forms
+  let paxHtml='<div style="font-weight:700;font-size:.88rem;margin-bottom:.5rem">Passenger Details</div>';
+  for(let i=0;i<pax;i++){
+    paxHtml+=`<div class="pax-row">
+      <div style="min-width:70px;font-size:.82rem;color:var(--gray)">Pax ${i+1}</div>
+      <input class="form-control" placeholder="Full Name" id="pax-name-${i}" style="flex:1"/>
+      <input class="form-control" type="number" placeholder="Age" id="pax-age-${i}" style="width:70px" min="1" max="99"/>
+    </div>`;
+  }
+  document.getElementById('bm-pax-forms').innerHTML=paxHtml;
+  document.getElementById('bm-promo').value='';
+  document.getElementById('bm-promo-msg').textContent='';
+  document.getElementById('bm-disc-row').style.display='none';
+  updateBmTotals();
+  document.getElementById('book-modal').classList.add('open');
+}
+
+function updateBmTotals(){
+  const pax=parseInt(qp.get('passengers')||1);
+  const base=selFlight.current_price*pax;
+  const tax=base*0.18;
+  const total=base+tax-bmDiscount;
+  document.getElementById('bm-base').textContent='₹'+Number(base).toLocaleString('en-IN');
+  document.getElementById('bm-tax').textContent='₹'+Math.round(tax).toLocaleString('en-IN');
+  document.getElementById('bm-total').textContent='₹'+Math.round(total).toLocaleString('en-IN');
+}
+
+async function applyModalPromo(){
+  const code=document.getElementById('bm-promo').value.trim();
+  const pax=parseInt(qp.get('passengers')||1);
+  const base=selFlight.current_price*pax;
+  const msgEl=document.getElementById('bm-promo-msg');
+  try{
+    const d=await api('/api/bookings/promo/validate/','POST',{code,amount:base,booking_type:'FLIGHT'});
+    bmDiscount=parseFloat(d.discount)||0;
+    msgEl.style.color='#28a745';msgEl.textContent=d.message;
+    document.getElementById('bm-disc-row').style.display='flex';
+    document.getElementById('bm-disc').textContent='-₹'+bmDiscount.toLocaleString('en-IN');
+    updateBmTotals();
+  }catch(e){
+    msgEl.style.color='var(--primary)';
+    msgEl.textContent=e.message||'Invalid promo code.';
+    bmDiscount=0;
+    document.getElementById('bm-disc-row').style.display='none';
+    updateBmTotals();
+  }
+}
+
+async function confirmBook(){
+  const pax=parseInt(qp.get('passengers')||1);
+  const passengers=[];
+  for(let i=0;i<pax;i++){
+    const name=document.getElementById(`pax-name-${i}`).value.trim();
+    const age=document.getElementById(`pax-age-${i}`).value;
+    if(!name){showToast('Enter name for all passengers','error');return}
+    passengers.push({name,age:parseInt(age)||25});
+  }
+  const btn=document.querySelector('#book-modal .btn-primary:last-child');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>';
+  try{
+    const b=await api('/api/bookings/flight/create/','POST',{
+      flight_id:selFlight.id,passengers,
+      cabin_class:selFlight.cabin_class||qp.get('cabin_class')||'ECONOMY',
+      promo_code:document.getElementById('bm-promo').value.trim()
+    });
+    location.href=`/payment/${b.booking_id}/`;
+  }catch(e){
+    showToast(e.error||'Booking failed. Try again.','error');
+    btn.disabled=false;btn.textContent='Proceed to Payment';
+  }
+}
+
+function reSearch(){
+  const o=document.getElementById('ms-o').value.trim();
+  const d=document.getElementById('ms-d').value.trim();
+  const dt=document.getElementById('ms-dt').value;
+  const cls=document.getElementById('ms-cls').value;
+  const pax=document.getElementById('ms-pax').value;
+  location.href=`/flights/?origin=${o}&destination=${d}&date=${dt}&cabin_class=${cls}&passengers=${pax}`;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Hotel Search — MakeMyTrip{% endblock %}
+{% block extra_css %}
+<style>
+.sh{background:var(--dark);padding:1rem 2rem;display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}
+.mi{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;
+    padding:7px 12px;border-radius:6px;font-size:.88rem;outline:none}
+.mi::placeholder{color:#aaa}
+.rl{display:flex;gap:1.25rem;padding:1.25rem 2rem}
+.sidebar{width:248px;flex-shrink:0}
+.results{flex:1;min-width:0}
+.fc{background:#fff;border-radius:var(--radius);padding:1.1rem 1.25rem;box-shadow:var(--shadow);margin-bottom:.85rem}
+.fc-title{font-weight:700;font-size:.85rem;margin-bottom:.75rem;border-bottom:1px solid var(--border);padding-bottom:6px}
+.fopt{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:.84rem;cursor:pointer}
+
+.hcard{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);
+       margin-bottom:.9rem;display:flex;overflow:hidden;transition:box-shadow .2s;cursor:pointer}
+.hcard:hover{box-shadow:0 4px 24px rgba(0,0,0,.15)}
+.hcard-img{width:200px;flex-shrink:0;background:linear-gradient(135deg,#667eea,#764ba2);
+           display:flex;align-items:center;justify-content:center;min-height:160px;position:relative}
+.hcard-img i{font-size:3rem;color:rgba(255,255,255,.4)}
+.hcard-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hcard-body{flex:1;padding:1.1rem;display:flex;flex-direction:column;gap:.3rem}
+.hcard-name{font-size:1rem;font-weight:700}
+.hcard-loc{font-size:.8rem;color:var(--gray)}
+.hcard-stars{color:#f5a623;font-size:.88rem}
+.hcard-price{text-align:right;padding:1.1rem;border-left:1px solid var(--border);
+             display:flex;flex-direction:column;justify-content:center;min-width:150px;flex-shrink:0}
+.hcard-price .pr{font-size:1.2rem;font-weight:800;color:var(--dark)}
+.hcard-price .pn{font-size:.72rem;color:var(--gray)}
+
+@media(max-width:900px){.rl{flex-direction:column}.sidebar{width:100%}}
+@media(max-width:600px){.hcard{flex-direction:column}.hcard-img{width:100%;height:160px}.hcard-price{border-left:none;border-top:1px solid var(--border);flex-direction:row;justify-content:space-between;align-items:center}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sh">
+  <input class="mi" type="text" id="ms-city" placeholder="City / Hotel" style="flex:1;min-width:160px" value="{{ request.GET.city }}"/>
+  <input class="mi" type="date" id="ms-ci" value="{{ request.GET.checkin }}"/>
+  <input class="mi" type="date" id="ms-co" value="{{ request.GET.checkout }}"/>
+  <button class="btn btn-primary btn-sm" onclick="reSearch()"><i class="fa fa-search"></i> Search</button>
+</div>
+
+<div class="rl">
+  <aside class="sidebar">
+    <div class="fc">
+      <div class="fc-title">Price per Night</div>
+      <input type="range" id="pf" min="500" max="25000" value="25000"
+             oninput="document.getElementById('pfl').textContent='₹'+Number(this.value).toLocaleString('en-IN');applyFilters()"
+             style="width:100%;accent-color:var(--primary)"/>
+      <div style="display:flex;justify-content:space-between;font-size:.78rem;color:var(--gray)">
+        <span>₹500</span><span id="pfl">₹25,000</span></div>
+    </div>
+    <div class="fc">
+      <div class="fc-title">Star Rating</div>
+      <label class="fopt"><input type="checkbox" value="5" onchange="applyFilters()"> <span style="color:#f5a623">★★★★★</span> 5 Star</label>
+      <label class="fopt"><input type="checkbox" value="4" onchange="applyFilters()"> <span style="color:#f5a623">★★★★</span> 4 Star</label>
+      <label class="fopt"><input type="checkbox" value="3" onchange="applyFilters()"> <span style="color:#f5a623">★★★</span> 3 Star</label>
+      <label class="fopt"><input type="checkbox" value="2" onchange="applyFilters()"> <span style="color:#f5a623">★★</span> 2 Star</label>
+      <label class="fopt"><input type="checkbox" value="1" onchange="applyFilters()"> <span style="color:#f5a623">★</span> 1 Star</label>
+    </div>
+    <div class="fc">
+      <div class="fc-title">Property Type</div>
+      {% for pt in property_types %}
+      <label class="fopt"><input type="checkbox" value="{{ pt }}" onchange="applyFilters()"> {{ pt|capfirst }}</label>
+      {% endfor %}
+    </div>
+    <div class="fc">
+      <div class="fc-title">Amenities</div>
+      {% for a in amenities %}
+      <label class="fopt"><input type="checkbox" value="{{ a.name }}" onchange="applyFilters()"> {{ a.name }}</label>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <div class="results">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.85rem">
+      <span id="rcount" style="font-size:.88rem;color:var(--gray)"></span>
+      <select class="form-control" style="width:auto;padding:6px 12px;font-size:.85rem" onchange="sortHotels(this.value)">
+        <option value="-avg_rating">Top Rated</option>
+        <option value="price">Price: Low → High</option>
+        <option value="-price">Price: High → Low</option>
+        <option value="-star_rating">Star Rating</option>
+      </select>
+    </div>
+    <div id="hotels-list">
+      <div class="empty-box">
+        <div class="spinner spinner-dark" style="width:36px;height:36px;margin:0 auto 1rem"></div>
+        <p>Searching hotels…</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allHotels=[];
+const qp=new URLSearchParams(location.search);
+document.addEventListener('DOMContentLoaded',loadHotels);
+
+async function loadHotels(){
+  try{
+    const d=await api('/api/hotels/search/?'+qp.toString());
+    allHotels=d.results||d;
+    renderHotels(allHotels);
+  }catch{
+    document.getElementById('hotels-list').innerHTML=
+      '<div class="empty-box"><i class="fa fa-hotel"></i><h3>No hotels found</h3><p>Try a different city or date.</p></div>';
+  }
+}
+
+function cityFallbackImg(city){
+  const c=(city||'').toLowerCase();
+  if(c.includes('goa'))return'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=500&q=80';
+  if(c.includes('mumbai'))return'https://images.unsplash.com/photo-1529253355930-ddbe423a2ac7?w=500&q=80';
+  if(c.includes('delhi'))return'https://images.unsplash.com/photo-1587474260584-136574528ed5?w=500&q=80';
+  if(c.includes('jaipur'))return'https://images.unsplash.com/photo-1599661046289-e31897846e41?w=500&q=80';
+  if(c.includes('manali')||c.includes('shimla')||c.includes('himachal'))return'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=500&q=80';
+  if(c.includes('kerala')||c.includes('munnar')||c.includes('alleppey'))return'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=500&q=80';
+  if(c.includes('agra'))return'https://images.unsplash.com/photo-1564507592333-c60657eea523?w=500&q=80';
+  if(c.includes('kashmir')||c.includes('srinagar'))return'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=500&q=80';
+  if(c.includes('kolkata'))return'https://images.unsplash.com/photo-1558431382-27e303142255?w=500&q=80';
+  if(c.includes('bangalore')||c.includes('bengaluru'))return'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?w=500&q=80';
+  if(c.includes('chennai'))return'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?w=500&q=80';
+  if(c.includes('udaipur'))return'https://images.unsplash.com/photo-1599661046289-e31897846e41?w=500&q=80';
+  if(c.includes('rishikesh'))return'https://images.unsplash.com/photo-1500534623283-312aade485b7?w=500&q=80';
+  return'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=500&q=80';
+}
+
+function renderHotels(list){
+  const el=document.getElementById('hotels-list');
+  document.getElementById('rcount').textContent=list.length+' properties found';
+  if(!list.length){
+    el.innerHTML='<div class="empty-box"><i class="fa fa-hotel"></i><h3>No hotels match your filters</h3></div>';
+    return;
+  }
+  const ci=qp.get('checkin')||'';const co=qp.get('checkout')||'';
+  el.innerHTML=list.map(h=>`
+    <div class="hcard" onclick="location.href='/hotels/${h.id}/?checkin=${ci}&checkout=${co}'">
+      <div class="hcard-img">
+        ${h.thumbnail?`<img src="${h.thumbnail}" alt="${h.name}"/>`:`<img src="${cityFallbackImg(h.city)}" alt="${h.name}"/>`}
+        <div style="position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);color:#fff;
+                    font-size:.72rem;padding:2px 7px;border-radius:4px">${h.property_type}</div>
+      </div>
+      <div class="hcard-body">
+        <div class="hcard-name">${h.name}</div>
+        <div class="hcard-loc"><i class="fa fa-map-marker-alt"></i> ${h.city}, ${h.state}</div>
+        <div class="hcard-stars">${'★'.repeat(h.star_rating)}${'☆'.repeat(5-h.star_rating)}</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+          <span style="background:var(--secondary);color:#fff;padding:2px 8px;border-radius:6px;
+                       font-weight:700;font-size:.82rem">${Number(h.avg_rating).toFixed(1)}</span>
+          <span style="font-size:.78rem;color:var(--gray)">${h.total_reviews} reviews</span>
+        </div>
+      </div>
+      <div class="hcard-price">
+        <div class="pn">Per night from</div>
+        <div class="pr">₹${h.min_price?Number(h.min_price).toLocaleString('en-IN'):'N/A'}</div>
+        <button class="btn btn-primary btn-sm" style="margin-top:10px;pointer-events:none">View Rooms</button>
+      </div>
+    </div>`).join('');
+}
+
+function applyFilters(){
+  const maxP=parseInt(document.getElementById('pf').value);
+  const stars=[...document.querySelectorAll('.fc input[type=checkbox]:checked')]
+               .map(i=>parseInt(i.value)).filter(v=>v>=1&&v<=5);
+  renderHotels(allHotels.filter(h=>{
+    if(h.min_price&&h.min_price>maxP)return false;
+    if(stars.length&&!stars.includes(h.star_rating))return false;
+    return true;
+  }));
+}
+
+function sortHotels(f){
+  const desc=f.startsWith('-');const key=f.replace('-','');
+  allHotels=[...allHotels].sort((a,b)=>{
+    const va=a[key==='price'?'min_price':key]||0;
+    const vb=b[key==='price'?'min_price':key]||0;
+    return desc?vb-va:va-vb;
+  });
+  applyFilters();
+}
+
+function reSearch(){
+  const city=document.getElementById('ms-city').value.trim();
+  const ci=document.getElementById('ms-ci').value;
+  const co=document.getElementById('ms-co').value;
+  if(!city){showToast('Enter a city or hotel name','error');return}
+  location.href=`/hotels/?city=${encodeURIComponent(city)}&checkin=${ci}&checkout=${co}`;
+}
+</script>
+{% endblock %}

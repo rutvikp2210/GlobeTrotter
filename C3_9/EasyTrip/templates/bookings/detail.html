@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% block title %}Booking Details — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+.wrap{max-width:860px;margin:2rem auto;padding:0 1.5rem}
+.breadcrumb{display:flex;align-items:center;gap:8px;font-size:.85rem;
+            color:var(--gray);margin-bottom:1.5rem}
+.breadcrumb a{color:var(--secondary);text-decoration:none}
+
+.bcard{background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:1.25rem}
+.bcard-head{padding:1.25rem 1.5rem;display:flex;justify-content:space-between;
+            align-items:center;border-bottom:1px solid var(--border);background:#fafafa}
+.bcard-title{font-size:1.1rem;font-weight:700}
+.bcard-body{padding:1.5rem}
+
+.info-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:1rem}
+.info-item label{font-size:.75rem;font-weight:700;text-transform:uppercase;
+                 letter-spacing:.5px;color:var(--gray);display:block;margin-bottom:3px}
+.info-item span{font-size:.95rem;font-weight:600;color:var(--dark)}
+
+.price-row{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:8px}
+.price-row.total{font-weight:800;font-size:1.05rem;border-top:1px solid var(--border);
+                 padding-top:10px;margin-top:4px}
+
+.status-PENDING  {background:#fff3cd;color:#856404}
+.status-CONFIRMED{background:#d4edda;color:#155724}
+.status-CANCELLED{background:#f8d7da;color:#721c24}
+.status-COMPLETED{background:#d1ecf1;color:#0c5460}
+.status-FAILED   {background:#f8d7da;color:#721c24}
+
+.action-bar{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1.5rem}
+
+@media(max-width:600px){.bcard-head{flex-direction:column;align-items:flex-start;gap:.5rem}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <div class="breadcrumb">
+    <a href="/"><i class="fa fa-home"></i></a>
+    <span>/</span>
+    <a href="/bookings/">My Trips</a>
+    <span>/</span>
+    <span id="bc-id">Booking</span>
+  </div>
+
+  <!-- Loading state -->
+  <div id="loading" style="text-align:center;padding:4rem;color:var(--gray)">
+    <div class="spinner spinner-dark" style="width:40px;height:40px;margin:0 auto 1rem"></div>
+    <p>Loading booking details…</p>
+  </div>
+
+  <!-- Content injected by JS -->
+  <div id="content" style="display:none"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+if (!localStorage.getItem('mmt_token')) {
+  window.location.href = '/login/?next=/bookings/';
+}
+
+const BOOKING_ID = '{{ booking_id }}';
+const STATUS_CLASS = {
+  PENDING:'status-PENDING', CONFIRMED:'status-CONFIRMED',
+  CANCELLED:'status-CANCELLED', COMPLETED:'status-COMPLETED', FAILED:'status-FAILED'
+};
+const TYPE_ICON = {
+  FLIGHT:'fa-plane', HOTEL:'fa-hotel', TRAIN:'fa-train',
+  BUS:'fa-bus', HOLIDAY:'fa-umbrella-beach'
+};
+
+document.addEventListener('DOMContentLoaded', loadDetail);
+
+async function loadDetail() {
+  try {
+    const b = await api('/api/bookings/' + BOOKING_ID + '/');
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('bc-id').textContent = b.booking_id;
+    document.getElementById('content').style.display = 'block';
+    document.getElementById('content').innerHTML = buildHTML(b);
+  } catch(e) {
+    document.getElementById('loading').innerHTML =
+      '<div class="alert alert-danger" style="max-width:400px;margin:auto">Could not load booking. <a href="/bookings/">Back to My Trips</a></div>';
+  }
+}
+
+function buildHTML(b) {
+  const icon = TYPE_ICON[b.booking_type] || 'fa-ticket-alt';
+  const stClass = STATUS_CLASS[b.status] || 'status-PENDING';
+  const createdAt = new Date(b.created_at).toLocaleString('en-IN',
+    {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+
+  // Build type-specific section
+  let specific = '';
+  if (b.flight_booking) specific = buildFlight(b.flight_booking);
+  else if (b.hotel_booking) specific = buildHotel(b.hotel_booking);
+  else if (b.train_booking) specific = buildTrain(b.train_booking);
+  else if (b.bus_booking) specific = buildBus(b.bus_booking);
+  else if (b.holiday_booking) specific = buildHoliday(b.holiday_booking);
+
+  // Action bar
+  let actions = '';
+  if (b.status === 'PENDING') {
+    actions += `<a href="/payment/${b.booking_id}/" class="btn btn-primary">
+                  <i class="fa fa-lock"></i> Pay Now
+                </a>`;
+  }
+  if (['PENDING','CONFIRMED'].includes(b.status)) {
+    actions += `<button class="btn btn-danger btn-sm" onclick="cancelBooking('${b.booking_id}')">
+                  <i class="fa fa-times"></i> Cancel Booking
+                </button>`;
+  }
+  actions += `<a href="/bookings/" class="btn btn-outline" style="color:var(--dark);border-color:var(--border)">
+                <i class="fa fa-arrow-left"></i> My Trips
+              </a>`;
+
+  return `
+    <!-- Header card -->
+    <div class="bcard">
+      <div class="bcard-head">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="width:44px;height:44px;border-radius:10px;background:#f0f2f5;
+                      display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:var(--secondary)">
+            <i class="fa ${icon}"></i>
+          </div>
+          <div>
+            <div class="bcard-title">${b.booking_type} Booking</div>
+            <div style="font-size:.82rem;color:var(--gray)">${b.booking_id} &bull; ${createdAt}</div>
+          </div>
+        </div>
+        <span class="badge ${stClass}" style="font-size:.82rem;padding:5px 12px">${b.status}</span>
+      </div>
+      <div class="bcard-body">
+        <div class="info-grid">
+          <div class="info-item"><label>Booking ID</label><span>${b.booking_id}</span></div>
+          <div class="info-item"><label>Type</label><span>${b.booking_type}</span></div>
+          <div class="info-item"><label>Status</label><span>${b.status}</span></div>
+          <div class="info-item"><label>Booked On</label><span>${createdAt}</span></div>
+          ${b.promo_code ? `<div class="info-item"><label>Promo Used</label><span>${b.promo_code}</span></div>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <!-- Type-specific details -->
+    ${specific}
+
+    <!-- Price breakdown -->
+    <div class="bcard">
+      <div class="bcard-head"><div class="bcard-title"><i class="fa fa-receipt" style="color:var(--secondary)"></i> Price Breakdown</div></div>
+      <div class="bcard-body" style="max-width:380px">
+        <div class="price-row"><span style="color:var(--gray)">Base Amount</span><span>₹${fmt(b.total_amount)}</span></div>
+        <div class="price-row"><span style="color:var(--gray)">Tax</span><span>₹${fmt(b.tax_amount)}</span></div>
+        ${parseFloat(b.discount_amount) > 0
+          ? `<div class="price-row"><span style="color:#28a745">Discount</span><span style="color:#28a745">−₹${fmt(b.discount_amount)}</span></div>`
+          : ''}
+        ${parseFloat(b.refund_amount) > 0
+          ? `<div class="price-row"><span style="color:#e8103a">Refund Issued</span><span style="color:#e8103a">₹${fmt(b.refund_amount)}</span></div>`
+          : ''}
+        <div class="price-row total"><span>Total Paid</span><span>₹${fmt(b.final_amount)}</span></div>
+      </div>
+    </div>
+
+    <!-- Cancellation reason (if any) -->
+    ${b.cancellation_reason ? `
+    <div class="bcard">
+      <div class="bcard-head"><div class="bcard-title">Cancellation Details</div></div>
+      <div class="bcard-body">
+        <p style="color:#555">${b.cancellation_reason}</p>
+        ${parseFloat(b.refund_amount) > 0
+          ? `<div class="alert alert-info" style="margin-top:1rem"><i class="fa fa-wallet"></i> ₹${fmt(b.refund_amount)} refunded to your MMT Wallet</div>`
+          : ''}
+      </div>
+    </div>` : ''}
+
+    <!-- Actions -->
+    <div class="action-bar">${actions}</div>`;
+}
+
+function fmt(n) { return Number(n).toLocaleString('en-IN', {maximumFractionDigits:2}); }
+
+function buildFlight(fb) {
+  if (!fb) return '';
+  const pax = (fb.passengers || []).map((p,i) =>
+    `<div class="info-item"><label>Passenger ${i+1}</label><span>${p.name||'—'} (Age: ${p.age||'—'})</span></div>`
+  ).join('');
+  return `
+    <div class="bcard">
+      <div class="bcard-head"><div class="bcard-title"><i class="fa fa-plane" style="color:var(--secondary)"></i> Flight Details</div></div>
+      <div class="bcard-body">
+        <div class="info-grid">
+          <div class="info-item"><label>Class</label><span>${fb.cabin_class}</span></div>
+          <div class="info-item"><label>Passengers</label><span>${(fb.passengers||[]).length}</span></div>
+          ${fb.pnr_number ? `<div class="info-item"><label>PNR</label><span>${fb.pnr_number}</span></div>` : ''}
+          ${(fb.seat_numbers||[]).length ? `<div class="info-item"><label>Seats</label><span>${fb.seat_numbers.join(', ')}</span></div>` : ''}
+        </div>
+        ${pax ? `<div class="info-grid" style="margin-top:1rem">${pax}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+function buildHotel(hb) {
+  if (!hb) return '';
+  return `
+    <div class="bcard">
+      <div class="bcard-head"><div class="bcard-title"><i class="fa fa-hotel" style="color:#856404"></i> Hotel Details</div></div>
+      <div class="bcard-body">
+        <div class="info-grid">
+          <div class="info-item"><label>Check-In</label><span>${hb.check_in}</span></div>
+          <div class="info-item"><label>Check-Out</label><span>${hb.check_out}</span></div>
+          <div class="info-item"><label>Nights</label><span>${hb.nights}</span></div>
+          <div class="info-item"><label>Rooms</label><span>${hb.rooms}</span></div>
+          <div class="info-item"><label>Guests</label><span>${hb.guests}</span></div>
+          ${hb.confirmation_number ? `<div class="info-item"><label>Confirmation #</label><span>${hb.confirmation_number}</span></div>` : ''}
+        </div>
+        ${hb.special_requests ? `<div style="margin-top:1rem"><label style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--gray)">Special Requests</label><p style="margin-top:4px;color:#555">${hb.special_requests}</p></div>` : ''}
+      </div>
+    </div>`;
+}
+
+function buildTrain(tb) {
+  if (!tb) return '';
+  const pax = (tb.passengers||[]).map((p,i) =>
+    `<div class="info-item"><label>Passenger ${i+1}</label><span>${p.name||'—'}</span></div>`
+  ).join('');
+  return `
+    <div class="bcard">
+      <div class="bcard-head"><div class="bcard-title"><i class="fa fa-train" style="color:#155724"></i> Train Details</div></div>
+      <div class="bcard-body">
+        <div class="info-grid">
+          <div class="info-item"><label>Journey Date</label><span>${tb.journey_date}</span></div>
+          <div class="info-item"><label>Passengers</label><span>${(tb.passengers||[]).length}</span></div>
+          ${tb.pnr_number ? `<div class="info-item"><label>PNR</label><span>${tb.pnr_number}</span></div>` : ''}
+        </div>
+        ${pax ? `<div class="info-grid" style="margin-top:1rem">${pax}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+function buildBus(bb) {
+  if (!bb) return '';
+  return `
+    <div class="bcard">
+      <div class="bcard-head"><div class="bcard-title"><i class="fa fa-bus" style="color:var(--primary)"></i> Bus Details</div></div>
+      <div class="bcard-body">
+        <div class="info-grid">
+          <div class="info-item"><label>Journey Date</label><span>${bb.journey_date}</span></div>
+          <div class="info-item"><label>Passengers</label><span>${(bb.passengers||[]).length}</span></div>
+          <div class="info-item"><label>Boarding Point</label><span>${bb.boarding_point}</span></div>
+          <div class="info-item"><label>Dropping Point</label><span>${bb.dropping_point}</span></div>
+          ${(bb.seat_numbers||[]).length ? `<div class="info-item"><label>Seats</label><span>${bb.seat_numbers.join(', ')}</span></div>` : ''}
+          ${bb.ticket_number ? `<div class="info-item"><label>Ticket #</label><span>${bb.ticket_number}</span></div>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function buildHoliday(hb) {
+  if (!hb) return '';
+  return `
+    <div class="bcard">
+      <div class="bcard-head"><div class="bcard-title"><i class="fa fa-umbrella-beach" style="color:#6610f2"></i> Holiday Package Details</div></div>
+      <div class="bcard-body">
+        <div class="info-grid">
+          <div class="info-item"><label>Adults</label><span>${hb.num_adults}</span></div>
+          <div class="info-item"><label>Children</label><span>${hb.num_children}</span></div>
+          ${hb.departure ? `<div class="info-item"><label>Departure Date</label><span>${hb.departure}</span></div>` : ''}
+        </div>
+        ${hb.special_requests ? `<div style="margin-top:1rem"><label style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--gray)">Special Requests</label><p style="margin-top:4px;color:#555">${hb.special_requests}</p></div>` : ''}
+      </div>
+    </div>`;
+}
+
+async function cancelBooking(bookingId) {
+  if (!confirm('Cancel this booking? You will receive a 50% refund to your MMT Wallet.')) return;
+  try {
+    const d = await api(`/api/bookings/${bookingId}/cancel/`, 'POST', {reason: 'Cancelled by user'});
+    showToast(`Booking cancelled. ₹${d.refund_amount} added to wallet.`, 'success');
+    setTimeout(() => loadDetail(), 800);
+  } catch(e) {
+    showToast(e.error || 'Cancellation failed.', 'error');
+  }
+}
+</script>
+{% endblock %}

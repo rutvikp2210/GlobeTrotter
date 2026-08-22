@@ -1,0 +1,148 @@
+{% extends "frontend/base.html" %}
+{% block title %}Pay for {{ booking.booking_id }}{% endblock %}
+
+{% block back_url %}{% url 'frontend:booking_detail' booking.pk %}{% endblock %}
+{% block back_label %}Back to booking{% endblock %}
+
+{% block content %}
+<div class="ticket">
+  <div class="ticket-main">
+    <div class="eyebrow">Complete payment</div>
+    <h1 style="font-size:1.6rem;margin-top:6px;">{{ booking.get_booking_type_display }} booking</h1>
+    <p class="mono" style="color:var(--muted);font-size:0.85rem;margin-top:4px;">{{ booking.booking_id }}</p>
+
+    {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <div style="margin-top: 22px;">
+      <div class="row-split"><span class="label">Fare</span><span class="value">₹{{ booking.total_amount }}</span></div>
+      {% if booking.discount_amount > 0 %}
+      <div class="row-split"><span class="label">Discount {% if booking.promo_code %}({{ booking.promo_code }}){% endif %}</span><span class="value" style="color:var(--success);">−₹{{ booking.discount_amount }}</span></div>
+      {% endif %}
+      <div class="row-split"><span class="label">Taxes & fees</span><span class="value">₹{{ booking.tax_amount }}</span></div>
+      <div class="row-split total"><span class="label">Amount payable</span><span class="value">₹{{ booking.final_amount }}</span></div>
+    </div>
+  </div>
+
+  <div class="ticket-stub-divider"></div>
+
+  <div class="ticket-stub">
+    <p style="font-weight:700;font-size:0.9rem;margin-bottom:4px;">Choose how to pay</p>
+    <div class="payment-method-list" id="payment-methods">
+      <label class="payment-method" data-method="WALLET">
+        <input type="radio" name="payment_method" value="WALLET" {% if wallet_balance < booking.final_amount %}disabled{% endif %}>
+        <div>
+          <div class="pm-label">MMT Wallet</div>
+          <div class="pm-sub">Balance: ₹{{ wallet_balance }}{% if wallet_balance < booking.final_amount %} — insufficient for this booking{% endif %}</div>
+        </div>
+      </label>
+      <label class="payment-method selected" data-method="RAZORPAY">
+        <input type="radio" name="payment_method" value="RAZORPAY" checked>
+        <div>
+          <div class="pm-label">Card / UPI / Netbanking</div>
+          <div class="pm-sub">Secured by Razorpay</div>
+        </div>
+      </label>
+      {% if wallet_balance > 0 and wallet_balance < booking.final_amount %}
+      <label class="payment-method" data-method="WALLET_RAZORPAY">
+        <input type="radio" name="payment_method" value="WALLET_RAZORPAY">
+        <div>
+          <div class="pm-label">Wallet + Card/UPI</div>
+          <div class="pm-sub">Use ₹{{ wallet_balance }} from wallet, pay the rest online</div>
+        </div>
+      </label>
+      {% endif %}
+    </div>
+
+    <button class="btn-primary" id="pay-btn" style="width:100%;">Pay ₹{{ booking.final_amount }}</button>
+    <p style="font-size:0.78rem;color:var(--muted);text-align:center;margin-top:12px;">
+      Your payment is verified server-side before any booking is confirmed.
+    </p>
+  </div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+const csrftoken = document.cookie.split('; ').find(r => r.startsWith('csrftoken='))?.split('=')[1];
+
+document.querySelectorAll('.payment-method').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.payment-method').forEach(x => x.classList.remove('selected'));
+    el.classList.add('selected');
+    el.querySelector('input').checked = true;
+  });
+});
+
+document.getElementById('pay-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('pay-btn');
+  const method = document.querySelector('input[name="payment_method"]:checked').value;
+  btn.disabled = true;
+  btn.textContent = 'Processing…';
+
+  try {
+    const orderRes = await fetch("{% url 'frontend:api_create_order' %}", {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrftoken},
+      body: JSON.stringify({booking_id: {{ booking.pk }}, payment_method: method}),
+    });
+    const order = await orderRes.json();
+    if (!orderRes.ok) throw new Error(order.detail || 'Could not start payment.');
+
+    if (method === 'WALLET') {
+      const res = await fetch("{% url 'frontend:api_wallet_pay' %}", {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrftoken},
+        body: JSON.stringify({payment_id: order.id}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Wallet payment failed.');
+      window.location.href = "{% url 'frontend:booking_detail' booking.pk %}?paid=1";
+      return;
+    }
+
+    // RAZORPAY or WALLET_RAZORPAY both finish via the Razorpay checkout
+    // for the gateway-charged portion.
+    const rzp = new Razorpay({
+      key: order.razorpay_key_id,
+      order_id: order.razorpay_order_id,
+      amount: undefined, // amount comes from the order itself
+      name: 'MMT Clone',
+      description: '{{ booking.booking_id }}',
+      handler: async function (response) {
+        const verifyRes = await fetch("{% url 'frontend:api_verify_payment' %}", {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrftoken},
+          body: JSON.stringify({
+            payment_id: order.id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_signature: response.razorpay_signature,
+          }),
+        });
+        const verifyData = await verifyRes.json();
+        if (!verifyRes.ok) {
+          window.location.href = "{% url 'frontend:payment_page' booking.pk %}?error=" + encodeURIComponent(verifyData.detail || 'Verification failed.');
+          return;
+        }
+        window.location.href = "{% url 'frontend:booking_detail' booking.pk %}?paid=1";
+      },
+      modal: {
+        ondismiss: function () {
+          btn.disabled = false;
+          btn.textContent = 'Pay ₹{{ booking.final_amount }}';
+        },
+      },
+      theme: { color: '#1B1B3A' },
+    });
+    rzp.open();
+    btn.disabled = false;
+    btn.textContent = 'Pay ₹{{ booking.final_amount }}';
+  } catch (err) {
+    alert(err.message);
+    btn.disabled = false;
+    btn.textContent = 'Pay ₹{{ booking.final_amount }}';
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Bus Search — MakeMyTrip{% endblock %}
+
+{% block extra_css %}
+<style>
+  .search-header { background:var(--dark); padding:1.25rem 2rem; display:flex; gap:1rem; flex-wrap:wrap; align-items:center; }
+  .mini-input { background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.2); color:#fff; padding:7px 12px; border-radius:6px; font-size:0.9rem; outline:none; }
+  .mini-input::placeholder { color:#aaa; }
+  .results-layout { display:flex; gap:1.25rem; padding:1.5rem 2rem; }
+  .sidebar { width:240px; flex-shrink:0; }
+  .results { flex:1; }
+  .filter-card { background:#fff; border-radius:var(--radius); padding:1.25rem; box-shadow:var(--shadow); margin-bottom:1rem; }
+  .filter-title { font-weight:700; font-size:0.88rem; margin-bottom:0.75rem; border-bottom:1px solid var(--border); padding-bottom:6px; }
+  .filter-opt { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.85rem; cursor:pointer; }
+  .bus-card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:0.75rem; padding:1.25rem; display:flex; align-items:center; gap:1.25rem; transition:box-shadow 0.2s; }
+  .bus-card:hover { box-shadow:0 4px 20px rgba(0,0,0,0.15); }
+  .bus-operator { font-weight:700; font-size:0.9rem; }
+  .bus-type-tag { font-size:0.75rem; color:var(--gray); background:var(--light); padding:2px 8px; border-radius:12px; display:inline-block; margin-top:2px; }
+  .bus-route { flex:1; display:flex; align-items:center; gap:1rem; }
+  .time-block { text-align:center; }
+  .time-val { font-size:1.1rem; font-weight:800; }
+  .city-name { font-size:0.78rem; color:var(--gray); }
+  .mid-line { flex:1; height:1px; background:var(--border); position:relative; }
+  .mid-line::before { content:'🚌'; position:absolute; top:-11px; left:50%; transform:translateX(-50%); }
+  .bus-amenities { display:flex; gap:4px; flex-wrap:wrap; }
+  .am-tag { font-size:0.72rem; padding:2px 6px; background:#e3f4f9; color:var(--secondary); border-radius:4px; }
+  .bus-price { text-align:right; min-width:120px; }
+  .price-val { font-size:1.2rem; font-weight:800; color:var(--dark); }
+  @media(max-width:900px) { .results-layout { flex-direction:column; } .sidebar { width:100%; } .bus-card { flex-wrap:wrap; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="search-header">
+  <input class="mini-input" type="text" id="ms-origin" placeholder="From City" value="{{ request.GET.origin }}"/>
+  <span style="color:#aaa">→</span>
+  <input class="mini-input" type="text" id="ms-dest" placeholder="To City" value="{{ request.GET.destination }}"/>
+  <input class="mini-input" type="date" id="ms-date" value="{{ request.GET.date }}"/>
+  <button class="btn btn-primary btn-sm" onclick="reSearch()"><i class="fa fa-search"></i> Search</button>
+</div>
+
+<div class="results-layout">
+  <aside class="sidebar">
+    <div class="filter-card">
+      <div class="filter-title">Price Range</div>
+      <input type="range" id="price-filter" min="100" max="5000" value="5000" oninput="updatePrice(this)" style="width:100%;accent-color:var(--primary)"/>
+      <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--gray)"><span>₹100</span><span id="price-lbl">₹5,000</span></div>
+    </div>
+    <div class="filter-card">
+      <div class="filter-title">Bus Type</div>
+      <label class="filter-opt"><input type="checkbox" value="AC_SEATER" onchange="applyFilters()"> AC Seater</label>
+      <label class="filter-opt"><input type="checkbox" value="NON_AC_SEATER" onchange="applyFilters()"> Non-AC Seater</label>
+      <label class="filter-opt"><input type="checkbox" value="AC_SLEEPER" onchange="applyFilters()"> AC Sleeper</label>
+      <label class="filter-opt"><input type="checkbox" value="NON_AC_SLEEPER" onchange="applyFilters()"> Non-AC Sleeper</label>
+      <label class="filter-opt"><input type="checkbox" value="VOLVO" onchange="applyFilters()"> Volvo Multi-Axle</label>
+    </div>
+    <div class="filter-card">
+      <div class="filter-title">Departure Time</div>
+      <label class="filter-opt"><input type="checkbox" value="morning" onchange="applyFilters()"> Morning (6AM–12PM)</label>
+      <label class="filter-opt"><input type="checkbox" value="afternoon" onchange="applyFilters()"> Afternoon (12PM–6PM)</label>
+      <label class="filter-opt"><input type="checkbox" value="evening" onchange="applyFilters()"> Evening (6PM–12AM)</label>
+      <label class="filter-opt"><input type="checkbox" value="night" onchange="applyFilters()"> Night (12AM–6AM)</label>
+    </div>
+  </aside>
+
+  <div class="results">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+      <span id="result-count" style="font-size:0.9rem;color:var(--gray)"></span>
+      <select class="form-control" style="width:auto;padding:6px 12px" onchange="sortBuses(this.value)">
+        <option value="price">Price: Low to High</option>
+        <option value="-price">Price: High to Low</option>
+        <option value="departure_time">Departure: Earliest</option>
+      </select>
+    </div>
+    <div id="buses-list">
+      <div style="text-align:center;padding:3rem;color:var(--gray)">
+        <div class="spinner" style="width:36px;height:36px;border-color:rgba(0,0,0,0.1);border-top-color:var(--primary);margin:auto"></div>
+        <p style="margin-top:1rem">Searching buses...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOOKING MODAL -->
+<div class="modal-overlay" id="bus-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="document.getElementById('bus-modal').classList.remove('open')">×</button>
+    <div class="modal-title" id="modal-bus-title">Book Bus</div>
+    <div id="modal-bus-body"></div>
+    <div style="margin-top:1.25rem">
+      <button class="btn btn-primary" style="width:100%;padding:12px" onclick="bookBus()">Proceed to Payment</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let allBuses = [], selectedBus = null;
+  const params = new URLSearchParams(window.location.search);
+
+  document.addEventListener('DOMContentLoaded', loadBuses);
+
+  async function loadBuses() {
+    try {
+      const data = await api('/api/buses/search/?' + params.toString());
+      allBuses = data.results || data;
+      renderBuses(allBuses);
+    } catch(e) {
+      document.getElementById('buses-list').innerHTML = `<div style="text-align:center;padding:3rem;color:var(--gray)"><i class="fa fa-bus" style="font-size:3rem;opacity:0.3"></i><p>No buses found.</p></div>`;
+    }
+  }
+
+  function renderBuses(buses) {
+    const list = document.getElementById('buses-list');
+    document.getElementById('result-count').textContent = `${buses.length} buses found`;
+    if (!buses.length) {
+      list.innerHTML = `<div style="text-align:center;padding:3rem;color:var(--gray)"><i class="fa fa-bus" style="font-size:3rem;opacity:0.3"></i><p>No buses match your filters.</p></div>`;
+      return;
+    }
+    list.innerHTML = buses.map(b => `
+      <div class="bus-card">
+        <div style="min-width:120px">
+          <div class="bus-operator">${b.operator_name}</div>
+          <div class="bus-type-tag">${b.bus_type.replace(/_/g,' ')}</div>
+          <div style="margin-top:6px">
+            <span style="background:var(--secondary);color:#fff;padding:2px 6px;border-radius:4px;font-size:0.75rem;font-weight:700">${b.operator_rating || 'N/A'} ★</span>
+          </div>
+        </div>
+        <div class="bus-route">
+          <div class="time-block">
+            <div class="time-val">${formatTime(b.departure_time)}</div>
+            <div class="city-name">${b.origin_city}</div>
+          </div>
+          <div class="mid-line"></div>
+          <div style="text-align:center;font-size:0.78rem;color:var(--gray)">${b.duration}</div>
+          <div class="mid-line"></div>
+          <div class="time-block">
+            <div class="time-val">${formatTime(b.arrival_time)}</div>
+            <div class="city-name">${b.destination_city}</div>
+          </div>
+        </div>
+        <div>
+          <div class="bus-amenities">
+            ${(b.amenities || []).map(a => `<span class="am-tag">${a}</span>`).join('')}
+          </div>
+          <div style="font-size:0.78rem;color:var(--gray);margin-top:6px">${b.available_seats} seats left</div>
+        </div>
+        <div class="bus-price">
+          <div class="price-val">₹${Number(b.price).toLocaleString('en-IN')}</div>
+          <div style="font-size:0.75rem;color:var(--gray)">per seat</div>
+          <button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="openBusModal(${JSON.stringify(b).replace(/"/g,"&quot;")})">Book</button>
+        </div>
+      </div>`).join('');
+  }
+
+  function formatTime(dt) { return new Date(dt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); }
+
+  function updatePrice(el) {
+    document.getElementById('price-lbl').textContent = '₹' + Number(el.value).toLocaleString('en-IN');
+    applyFilters();
+  }
+
+  function applyFilters() {
+    const maxP = parseInt(document.getElementById('price-filter').value);
+    const types = [...document.querySelectorAll('.filter-opt input[type=checkbox]:checked')].map(i => i.value).filter(v => !['morning','afternoon','evening','night'].includes(v));
+    let filtered = allBuses.filter(b => {
+      if (b.price > maxP) return false;
+      if (types.length && !types.includes(b.bus_type)) return false;
+      return true;
+    });
+    renderBuses(filtered);
+  }
+
+  function sortBuses(field) {
+    const desc = field.startsWith('-');
+    const key  = field.replace('-','');
+    allBuses.sort((a,b) => {
+      const va = a[key === 'departure_time' ? 'departure_time' : 'price'];
+      const vb = b[key === 'departure_time' ? 'departure_time' : 'price'];
+      return desc ? vb - va : va > vb ? 1 : -1;
+    });
+    renderBuses(allBuses);
+  }
+
+  function openBusModal(bus) {
+    if (!localStorage.getItem('mmt_token')) { window.location = '/login/?next=/buses/'; return; }
+    selectedBus = bus;
+    document.getElementById('modal-bus-title').textContent = bus.operator_name + ' — ' + bus.bus_type.replace(/_/g,' ');
+    document.getElementById('modal-bus-body').innerHTML = `
+      <div style="background:var(--light);padding:1rem;border-radius:8px;margin-bottom:1rem">
+        <div style="display:flex;justify-content:space-between"><span>${bus.origin_city}</span><span>${bus.destination_city}</span></div>
+        <div style="font-size:0.82rem;color:var(--gray)">${formatTime(bus.departure_time)} → ${formatTime(bus.arrival_time)} · ${bus.duration}</div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label>Journey Date</label><input class="form-control" type="date" id="bus-date" min="${new Date().toISOString().split('T')[0]}"/></div>
+        <div class="form-group"><label>Seats</label><input class="form-control" type="number" id="bus-seats" value="1" min="1" max="6"/></div>
+      </div>
+      <div class="form-group">
+        <label>Boarding Point</label>
+        <select class="form-control" id="bus-boarding">
+          ${(bus.boarding_points || ['Main Bus Stand']).map(p => `<option>${p}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Dropping Point</label>
+        <select class="form-control" id="bus-dropping">
+          ${(bus.dropping_points || ['Main Bus Stand']).map(p => `<option>${p}</option>`).join('')}
+        </select>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:0.9rem;margin-top:0.5rem">
+        <span>Price per seat</span><strong>₹${bus.price}</strong>
+      </div>`;
+    document.getElementById('bus-modal').classList.add('open');
+  }
+
+  async function bookBus() {
+    const date = document.getElementById('bus-date').value;
+    const seats = parseInt(document.getElementById('bus-seats').value);
+    if (!date) { showToast('Select journey date.', 'error'); return; }
+    try {
+      const seatNums = Array.from({length:seats}, (_,i) => `S${i+1}`);
+      const booking = await api('/api/bookings/bus/create/', 'POST', {
+        bus_id: selectedBus.id,
+        journey_date: date,
+        passengers: Array.from({length:seats}, (_,i) => ({ name:`Passenger ${i+1}` })),
+        seat_numbers: seatNums,
+        boarding_point: document.getElementById('bus-boarding').value,
+        dropping_point: document.getElementById('bus-dropping').value,
+      });
+      window.location = `/payment/${booking.booking_id}/`;
+    } catch(e) { showToast(e.error || 'Booking failed.', 'error'); }
+  }
+
+  function reSearch() {
+    const o  = document.getElementById('ms-origin').value.trim();
+    const d  = document.getElementById('ms-dest').value.trim();
+    const dt = document.getElementById('ms-date').value;
+    window.location = `/buses/?origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&date=${dt}`;
+  }
+</script>
+{% endblock %}
